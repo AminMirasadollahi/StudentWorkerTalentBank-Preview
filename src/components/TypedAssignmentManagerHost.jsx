@@ -90,7 +90,7 @@ export default function TypedAssignmentManagerHost({fixture,ownerFactory,portMod
  },[scope,fixture,workspace])
  const i=ref.current
  // Config/actor changes cannot render an old owner before effect cleanup.
- if(!i||i.fixture!==fixture)return <p role="status">مسیر بررسی در دسترس نیست.</p>
+ if(!i||i.fixture!==fixture)return <section dir="rtl"><p role="status">مسیر بررسی در دسترس نیست.</p>{portMode==='typed-release'&&typeof onLogout==='function'&&<button type="button" onClick={onLogout}>خروج</button>}</section>
  const s=i.owner.snapshot(),renderRevision=i.revision,renderData=i.data
  const run=async(method,...args)=>{
   if(!active(i)||i.uiBusy||!i.verified||parentChecking.current||checking||i.revision!==renderRevision||scope!==scopeRef.current)return 'blocked'
@@ -163,7 +163,13 @@ export default function TypedAssignmentManagerHost({fixture,ownerFactory,portMod
   // Distinguish a superseded read from a current authoritative denial.
   return Object.assign(complete,{isCurrent:live})
  }
+ const guardedLogout=()=>{
+  if(!active(i))return
+  i.clearSchedule();i.terminal=true;i.verified=false;i.revision++;i.data=null;i.readGate.invalidate();i.drafts.clearRetained();i.owner.terminate();redraw(i)
+  return onLogout?.()
+ }
  const panel=<section className="swtb30-recovery-panel" dir="rtl" aria-label={workspace?'مالک مشترک واگذاری':undefined} data-state={workspace?snap.state:undefined}>
+  {portMode==='typed-release'&&workspace&&(!i.verified||checking)&&typeof onLogout==='function'&&<button type="button" onClick={guardedLogout}>خروج</button>}
   {!i.verified&&<><p role="status">{i.terminal?'نشست قبلی پایان یافته است.':'در حال بررسی دسترسی یا دسترسی تأیید نشده است.'}</p>{!i.terminal&&<button type="button" onClick={i.schedule}>بررسی مجدد دسترسی</button>}</>}
   {fixture.mode==='staging-review'&&<p role="status">محیط آزمایشی مستقل؛ این نسخه برای انتشار عمومی نیست.</p>}
   {portMode==='typed-release'&&i.verified&&!checking&&s.releaseCapability==='recover_only'&&<p role="status">ثبت درخواست جدید موقتاً متوقف است. می‌توانید وضعیت درخواست قبلی و رسید آن را بررسی و تعیین تکلیف کنید.</p>}
@@ -181,11 +187,6 @@ export default function TypedAssignmentManagerHost({fixture,ownerFactory,portMod
  </section>
  if(workspace){
   if(!i.verified||checking)return panel
-  const guardedLogout=()=>{
-   if(!active(i))return
-   i.terminal=true;i.verified=false;i.revision++;i.data=null;i.readGate.invalidate();i.drafts.clearRetained();i.owner.terminate();redraw(i)
-   return onLogout?.()
-  }
   const scopedRead=(method,ticket)=>fixture[method](()=>active(i)&&i.verified&&!parentChecking.current&&document.visibilityState==='visible'&&document.hasFocus()&&ticket?.isCurrent?.()===true)
   const stageReads=(fixture.mode==='staging-review'||portMode==='typed-release')?{readWork:ticket=>scopedRead('readWork',ticket),readCandidates:ticket=>scopedRead('readCandidates',ticket)}:{}
   const port={...legacyPort,...stageReads,panel,readScopeOwner:i.readScopeOwner,beginScopedRead:beginWorkspaceRead,workspaceReadRevision:i.workspaceReadRevision,managerDraftGuard:i.drafts,workPoolRouteFence:i.workPoolRouteFence,
