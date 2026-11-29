@@ -1,0 +1,40 @@
+name: SWTB QA Toolkit V1 synthetic integration (NO DEPLOY)
+on:
+  push:
+    branches: [review/swtb-qa-toolkit-v1-20261129]
+permissions:
+  contents: read
+jobs:
+  integrated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.56.1
+      - name: Toolkit contract and negative tests
+        run: node --test qa-toolkit/core.test.mjs
+      - name: Integrated existing browser QA (synthetic data only)
+        run: |
+          google-chrome --version
+          export SWTB23_BROWSER_TOOL_DIR="$PWD"
+          node qa-toolkit/run.mjs --profile=full
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: swtb-qa-toolkit-synthetic
+          path: |
+            test-results/qa-toolkit/receipt.json
+            test-results/swtb22-manager-synthetic
+            test-results/swtb20-manager-dialogs
+            test-results/swtb65-worker-visual
+            test-results/swtb61-resume-diagnostic
+            test-results/swtb74-resume-trace
+            test-results/swtb66-resume-receipt
+            test-results/swtb32-typed-release-synthetic
+          retention-days: 7
