@@ -49,33 +49,43 @@ export default function TypedAssignmentManagerHost({fixture,ownerFactory,portMod
   pause(i);const g=i.revision
   const ok=await i.owner.check()
   if(!active(i)||g!==i.revision)return false
-  i.verified=ok;if(!ok)i.drafts.clearRetained();redraw(i);if(ok)await reload(i)
+  i.verified=ok;i.retainView=ok;if(!ok)i.drafts.clearRetained();redraw(i);if(ok)await reload(i)
   return ok
  }
  useLayoutEffect(()=>{
   if(!fixture||typeof ownerFactory!=='function'||!['synthetic-review','typed-release'].includes(portMode)||portMode==='typed-release'&&!workspace||fixture.durableDeskCancel===true&&typeof fixture.readDeskShifts!=='function'||(workspace?(typeof fixture.readTerm!=='function'||typeof fixture.today!=='function'):typeof fixture.read!=='function')||typeof fixture.fetchImpl!=='function'||typeof fixture.auth?.onAuthStateChange!=='function')return
   let i=null,subscription=null,timer=null
+  let inactive=document.visibilityState!=='visible'||!document.hasFocus()
   const clear=()=>{if(timer!==null){clearTimeout(timer);timer=null}}
   const isVisible=()=>i!==null&&active(i)&&!parentChecking.current&&document.visibilityState==='visible'&&document.hasFocus()
   const schedule=()=>{clear();if(isVisible()&&!i.terminal)timer=setTimeout(()=>{timer=null;void verify(i)},0)}
   const suspend=()=>{clear();if(i&&active(i))pause(i)}
-  const resume=()=>{suspend();schedule()}
-  const visibility=()=>{if(document.visibilityState==='hidden')suspend();else resume()}
+  // Coalesce duplicate browser notifications of the SAME activation. A new
+  // blur/hidden edge always invalidates outstanding authority synchronously.
+  const leave=()=>{if(portMode!=='typed-release'){suspend();return}if(!inactive){inactive=true;suspend()}}
+  const resume=()=>{
+   if(portMode!=='typed-release'){suspend();schedule();return}
+   if(!inactive||document.visibilityState!=='visible'||!document.hasFocus())return
+   inactive=false;schedule()
+  }
+  const visibility=()=>{if(document.visibilityState==='hidden')leave();else resume()}
   try{
    const owner=ownerFactory(fixture,isVisible)
-   i={owner,fixture,closed:false,terminal:false,verified:false,revision:0,editorRevision:0,batchRevision:0,legacyRevision:0,committedRevision:0,drafts:createManagerDraftGuard(),readGate:createDayBatchWorkspaceReadGate(),readScopeOwner:Object.freeze({}),workPoolRouteFence:createWorkPoolRouteFence(),workspaceReadRevision:0,data:null,deskReadTicket:null,ack:null,uiBusy:false,schedule,clearSchedule:clear}
+   i={owner,fixture,closed:false,terminal:false,verified:false,retainView:false,revision:0,editorRevision:0,batchRevision:0,legacyRevision:0,committedRevision:0,drafts:createManagerDraftGuard(),readGate:createDayBatchWorkspaceReadGate(),readScopeOwner:Object.freeze({}),workPoolRouteFence:createWorkPoolRouteFence(),workspaceReadRevision:0,data:null,deskReadTicket:null,ack:null,uiBusy:false,schedule,clearSchedule:clear}
    ref.current=i;owner.selectReadScope(scopeRef.current)
    subscription=fixture.auth.onAuthStateChange((event,session)=>{
     if(event==='INITIAL_SESSION'||!active(i))return
     clear();i.revision++;i.data=null;i.readGate.invalidate();i.verified=false
+    // The owner rejects changed actor, missing identity, logout and password recovery.
+    // A same-actor token refresh still suspends all authority until fresh verification.
     const retry=owner.authChanged(event,session)
-    if(!retry){i.terminal=true;i.drafts.clearRetained()}
+    if(!retry){i.terminal=true;i.retainView=false;i.drafts.clearRetained()}
     redraw(i);if(retry)schedule()
    }).data.subscription
-   window.addEventListener('blur',suspend);window.addEventListener('focus',resume);document.addEventListener('visibilitychange',visibility)
+   window.addEventListener('blur',leave);window.addEventListener('focus',resume);document.addEventListener('visibilitychange',visibility)
    schedule();redraw(i)
   }catch{if(i){i.closed=true;i.owner.dispose();if(ref.current===i)ref.current=null}}
-  return ()=>{clear();if(i){i.closed=true;i.owner.dispose();i.drafts.clearRetained();i.readGate.invalidate();i.data=null;if(ref.current===i)ref.current=null}subscription?.unsubscribe();window.removeEventListener('blur',suspend);window.removeEventListener('focus',resume);document.removeEventListener('visibilitychange',visibility)}
+  return ()=>{clear();if(i){i.closed=true;i.owner.dispose();i.drafts.clearRetained();i.readGate.invalidate();i.data=null;if(ref.current===i)ref.current=null}subscription?.unsubscribe();window.removeEventListener('blur',leave);window.removeEventListener('focus',resume);document.removeEventListener('visibilitychange',visibility)}
  },[fixture,workspace,ownerFactory,portMode])
  useLayoutEffect(()=>{
   parentChecking.current=checking;const i=ref.current
@@ -165,12 +175,12 @@ export default function TypedAssignmentManagerHost({fixture,ownerFactory,portMod
  }
  const guardedLogout=()=>{
   if(!active(i))return
-  i.clearSchedule();i.terminal=true;i.verified=false;i.revision++;i.data=null;i.readGate.invalidate();i.drafts.clearRetained();i.owner.terminate();redraw(i)
+  i.clearSchedule();i.terminal=true;i.verified=false;i.retainView=false;i.revision++;i.data=null;i.readGate.invalidate();i.drafts.clearRetained();i.owner.terminate();redraw(i)
   return onLogout?.()
  }
  const panel=<section className="swtb30-recovery-panel" dir="rtl" aria-label={workspace?'مالک مشترک واگذاری':undefined} data-state={workspace?snap.state:undefined}>
-  {portMode==='typed-release'&&workspace&&(!i.verified||checking)&&typeof onLogout==='function'&&<button type="button" onClick={guardedLogout}>خروج</button>}
-  {!i.verified&&<><p role="status">{i.terminal?'نشست قبلی پایان یافته است.':'در حال بررسی دسترسی یا دسترسی تأیید نشده است.'}</p>{!i.terminal&&<button type="button" onClick={i.schedule}>بررسی مجدد دسترسی</button>}</>}
+  {portMode==='typed-release'&&workspace&&(!i.verified||checking)&&typeof onLogout==='function'&&<button type="button" className="report-btn report-btn--light" onClick={guardedLogout}>خروج</button>}
+  {!i.verified&&<><p role="status">{i.terminal?'نشست قبلی پایان یافته است.':'در حال بررسی دسترسی یا دسترسی تأیید نشده است.'}</p>{!i.terminal&&<button type="button" className="report-btn report-btn--primary" onClick={i.schedule}>بررسی مجدد دسترسی</button>}</>}
   {fixture.mode==='staging-review'&&<p role="status">محیط آزمایشی مستقل؛ این نسخه برای انتشار عمومی نیست.</p>}
   {portMode==='typed-release'&&i.verified&&!checking&&s.releaseCapability==='recover_only'&&<p role="status">ثبت درخواست جدید موقتاً متوقف است. می‌توانید وضعیت درخواست قبلی و رسید آن را بررسی و تعیین تکلیف کنید.</p>}
   {portMode==='typed-release'&&i.verified&&!checking&&!i.uiBusy&&<button type="button" className="report-btn report-btn--light" onClick={i.schedule}>بررسی مجدد آمادگی واگذاری</button>}
@@ -186,11 +196,22 @@ export default function TypedAssignmentManagerHost({fixture,ownerFactory,portMod
   </section>}
  </section>
  if(workspace){
-  if(!i.verified||checking)return panel
+  const frozen=!i.verified||checking
+  // Retain only a previously admitted typed workspace across transient suspension.
+  // No data/ticket/authority is retained by the owner. Actual denial, auth change,
+  // config change or logout still removes the authorized subtree.
+  const accessPanel=<main className="report-shell report-shell--login ops-root" dir="rtl"><section className="report-login-card">{panel}</section></main>
+  if(frozen&&!(portMode==='typed-release'&&i.retainView&&!i.terminal))return portMode==='typed-release'?accessPanel:panel
   const scopedRead=(method,ticket)=>fixture[method](()=>active(i)&&i.verified&&!parentChecking.current&&document.visibilityState==='visible'&&document.hasFocus()&&ticket?.isCurrent?.()===true)
   const stageReads=(fixture.mode==='staging-review'||portMode==='typed-release')?{readWork:ticket=>scopedRead('readWork',ticket),readCandidates:ticket=>scopedRead('readCandidates',ticket)}:{}
-  const port={...legacyPort,...stageReads,panel,readScopeOwner:i.readScopeOwner,beginScopedRead:beginWorkspaceRead,workspaceReadRevision:i.workspaceReadRevision,managerDraftGuard:i.drafts,workPoolRouteFence:i.workPoolRouteFence,
+  const port={...legacyPort,...stageReads,panel:frozen?null:panel,readScopeOwner:i.readScopeOwner,beginScopedRead:beginWorkspaceRead,workspaceReadRevision:i.workspaceReadRevision,managerDraftGuard:i.drafts,workPoolRouteFence:i.workPoolRouteFence,
    batchWorkspace:{mode:portMode,contextFor:data=>active(i)&&i.verified&&!parentChecking.current?i.readGate.contextFor(data):null,port:batchPort}}
+  if(portMode==='typed-release')return <>
+   {frozen&&accessPanel}
+   <div style={{display:'contents'}} className={frozen?'ops-recheck-frozen':undefined} inert={frozen} aria-hidden={frozen?'true':undefined}>
+    <ManagerDraftContext.Provider value={i.drafts}>{children({workspacePort:port,draftGuard:i.drafts,guardedLogout})}</ManagerDraftContext.Provider>
+   </div>
+  </>
   return <ManagerDraftContext.Provider value={i.drafts}>{children({workspacePort:port,draftGuard:i.drafts,guardedLogout})}</ManagerDraftContext.Provider>
  }
  return <section dir="rtl" aria-label="مالک مشترک واگذاری" data-state={snap.state}>{panel}{i.verified&&i.data&&scope==='work'&&!checking&&<ManagerDraftContext.Provider value={i.drafts}>{children({context:i.data,legacyPort,batchPort,editorRevision:i.editorRevision,committedRevision:i.committedRevision})}</ManagerDraftContext.Provider>}</section>
