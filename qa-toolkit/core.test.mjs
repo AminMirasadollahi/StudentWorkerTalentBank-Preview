@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PACK} from './pack.mjs';
-import {plan,classify,summarize,PROFILES} from './core.mjs';
+import {plan,classify,summarize,PROFILES,runnerEnvironment} from './core.mjs';
 const p=(profile,environment='synthetic',sourceTree=PACK.sourceTree)=>plan({profile,environment,sourceTree});
 test('fail closed for unknown version, production, stage and arbitrary command',()=>{
  for(const e of ['production','staging','local',''])assert.throws(()=>p('visual',e),/ENVIRONMENT_HELD/);
@@ -21,4 +21,12 @@ test('negative receipts cannot be accepted by successful process alone',()=>{
  assert.equal(summarize([{status:'PASS'},{status:'SKIPPED'}]).accepted,true);
  for(const status of ['FAIL','BLOCKED','INCONCLUSIVE','NOT TESTED'])assert.equal(summarize([{status:'PASS'},{status}]).accepted,false);
  assert.equal(summarize([]).accepted,false);
+});
+
+test('strict worker release flag is opt-in per job, no contamination of review fixtures',()=>{
+ const base={PATH:'/synthetic',VITE_SWTB23_WORKER_POLICY_RELEASE:'true'};
+ assert.deepEqual(runnerEnvironment(base,{}),{PATH:'/synthetic'});
+ assert.equal(runnerEnvironment(base,PACK.jobs.find(j=>j.id==='mobile')).VITE_SWTB23_WORKER_POLICY_RELEASE,'true');
+ assert.equal(runnerEnvironment(base,PACK.jobs.find(j=>j.id==='manager')).VITE_SWTB23_WORKER_POLICY_RELEASE,undefined);
+ assert.equal(base.VITE_SWTB23_WORKER_POLICY_RELEASE,'true');
 });

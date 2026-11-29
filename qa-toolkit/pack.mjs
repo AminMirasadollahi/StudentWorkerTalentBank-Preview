@@ -1,8 +1,10 @@
 // Version-specific registry; no production or hosted runner dispatch.
 export const PACK = Object.freeze({
- version:'1.0.0', contractVersion:1,
+ version:'1.0.1', contractVersion:1,
  sourceTree:'7751966fd95684dfef56e52aad152d858194935c',
  applicationRelease:'Pages185',
+ runtimeInputs:{'index.html':'1aa11a1c46ebaea4748daf91ff3a4e39fd07637f','package.json':'af72ba27c31ed7d3c8d01f4036937331af6f0c3c','package-lock.json':'ea49758d2445dcc6925dbf4febc5bc0844c50b95','vite.config.js':'2553885f37533661066f19abfceb0fa5e81ab132','.env.production':'15eace438f52abaa4e75ae200f6ca8d0d933a3bc'},
+ nodeFileCount:110,
  capabilities:{
  'manager.work':['manager','resume','receipt','typed'],
  'manager.presence':['manager','resume'],
@@ -16,7 +18,7 @@ export const PACK = Object.freeze({
  jobs:[
  {id:'manager',file:'tests/browser/run-swtb22-manager-smoke.mjs',tags:['visual','interaction'],evidence:'test-results/swtb22-manager-synthetic',png:true},
  {id:'terms',file:'tests/browser/run-manager-term-smoke.mjs',tags:['visual','interaction','functional'],evidence:'test-results/swtb20-manager-dialogs',png:true},
- {id:'mobile',file:'tests/browser/run-swtb24-worker-mobile-smoke.mjs',tags:['visual','interaction','functional'],marker:'PASS R3_STRICT_V3_NO_DOWNGRADE'},
+ {id:'mobile',strictWorkerPolicy:true,file:'tests/browser/run-swtb24-worker-mobile-smoke.mjs',tags:['visual','interaction','functional'],marker:'PASS R3_STRICT_V3_NO_DOWNGRADE'},
  {id:'workerVisual',file:'tests/browser/run-swtb65-worker-visual.mjs',tags:['visual','interaction','security'],evidence:'test-results/swtb65-worker-visual',png:true,marker:'SWTB65_WORKER_VISUAL_FREEZE_AND_11_CAPTURES_PASS 11'},
  {id:'resume',file:'tests/browser/run-swtb61-resume-diagnostic.mjs',tags:['visual','interaction','security'],evidence:'test-results/swtb61-resume-diagnostic',png:true,marker:'SWTB62_SAME_PRINCIPAL_DRAFT_RESTORED_DENIAL_UNMOUNTS_NO_WRITES'},
  {id:'trace',file:'tests/browser/run-swtb74-resume-trace.mjs',tags:['interaction','performance'],evidence:'test-results/swtb74-resume-trace',marker:'SWTB75_SINGLE_SCOPED_READ_9_SAMPLES_NO_WRITES_PASS'},
