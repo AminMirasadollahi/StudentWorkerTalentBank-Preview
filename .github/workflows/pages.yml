@@ -1,4 +1,5 @@
-# SWTB49: owner-authorized review-branch workflow preparation only.
+# SWTB67: owner-authorized frontend stabilization preparation only.
+# Existing typed release ID is the backend compatibility identity; exact frontend tree and main SHA are separate gates.
 # Manual main-only deployment; no merge, variables or dispatch authorized by this change.
 # Never merge or dispatch without coordinated Production release authorization.
 name: Publish approved SWTB43 typed release to GitHub Pages
@@ -16,7 +17,7 @@ on:
         type: boolean
         default: false
       typed_cutover_verified:
-        description: Operator confirms exact typed catalog, drain and coordinated release gate
+        description: Operator confirms exact typed backend compatibility and coordinated release gate (existing cutover verified)
         required: true
         type: boolean
         default: false
@@ -60,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD:src)" = "c597680e43ef88a72d59cf9ecb999c94c00a8df7"
+          test "$(git rev-parse HEAD:src)" = "c5936ca5e2b6feb15ec0f4294464ef7b27ec9945"
           test "$(git rev-parse HEAD:index.html)" = "1aa11a1c46ebaea4748daf91ff3a4e39fd07637f"
           test "$(git rev-parse HEAD:package.json)" = "af72ba27c31ed7d3c8d01f4036937331af6f0c3c"
           test "$(git rev-parse HEAD:package-lock.json)" = "ea49758d2445dcc6925dbf4febc5bc0844c50b95"
@@ -89,6 +90,7 @@ jobs:
           VITE_SWTB24_R5_MANAGER_IA_UI: 'true'
           VITE_SWTB32_TYPED_ASSIGNMENT_RELEASE: 'true'
           VITE_SWTB32_TYPED_RELEASE_PROJECT_REF: pmwxryavkrjcdobwkryw
+          # Backend compatibility identity retained for the frontend-only patch.
           VITE_SWTB32_TYPED_RELEASE_ID: 7a05b7e79c0f075b8e09534d0d67c348ab3a0bec
           # Preserve the already released manager layout, presence, term and invites.
         run: |
@@ -112,7 +114,8 @@ jobs:
           {
             echo "### SWTB22 release build receipt"
             echo "Source commit: $GITHUB_SHA"
-            echo "Accepted application release: 7a05b7e79c0f075b8e09534d0d67c348ab3a0bec"
+            echo "Backend compatibility identity: 7a05b7e79c0f075b8e09534d0d67c348ab3a0bec"
+            echo "Frontend source tree: $(git rev-parse HEAD:src)"
             echo "Worker policy contract: strict V3; typed day V2; legacy Auth unchanged"
             echo "Resolved lockfile SHA256: $LOCK_SHA"
             echo "Output file manifest SHA256: $DIST_SHA"

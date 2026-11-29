@@ -19,6 +19,7 @@ function gitBlobSha(path){
 // SWTB24 draft PR108: explicit strict V3 activation on the protected manual
 // publication path only. Owner approval remains required before merge/deploy.
 // SWTB49: owner-authorized Pages preparation on PR112 only; no merge or deploy.
+// SWTB67: owner-authorized exact frontend tree update, backend identity retained.
 // Pin only those reviewed deltas; all other protected hashes stay unchanged.
 const critical=Object.freeze({
   'src/App.jsx':'6b63bdda19f60bd06c48ef9e22374b077aa9f6df',
@@ -27,7 +28,7 @@ const critical=Object.freeze({
   'src/lib/operations.js':'353572294468eae93b9b88703101c33066377eaf',
   'src/components/WorkerLifecycleReadOnlyPreview.jsx':'c9125b5627bb509248a300cc023b83b779092946',
   'vite.config.js':'2553885f37533661066f19abfceb0fa5e81ab132',
-  '.github/workflows/pages.yml':'974929c4115211ebe26e43fce90415b0e16a0a29',
+  '.github/workflows/pages.yml':'20bdc7d75c066b753562eda33f4e25ebc550896a',
 })
 test('reviewed intake and SWTB22 authorized API/auth/QA/deploy baselines are byte-identical',()=>{
   for(const [path,sha] of Object.entries(critical))
@@ -125,7 +126,26 @@ test('SWTB49 manual authorization shell rejects missing or wrong confirmations a
   const bad=run({...valid,[key]:key.endsWith('CONFIRMED')?'false':key==='GITHUB_REF'?'refs/heads/review':key==='GITHUB_EVENT_NAME'?'push':key.endsWith('SHA')?'b'.repeat(40):'0'.repeat(40)})
   assert.ifError(bad.error);assert.notEqual(bad.status,0,'wrong '+key)
  }
- for(const [path,pin] of Object.entries({'src':'c597680e43ef88a72d59cf9ecb999c94c00a8df7','index.html':'1aa11a1c46ebaea4748daf91ff3a4e39fd07637f','package.json':'af72ba27c31ed7d3c8d01f4036937331af6f0c3c','package-lock.json':'ea49758d2445dcc6925dbf4febc5bc0844c50b95','vite.config.js':'2553885f37533661066f19abfceb0fa5e81ab132','.env.production':'15eace438f52abaa4e75ae200f6ca8d0d933a3bc'})){
+ for(const [path,pin] of Object.entries({'src':'c5936ca5e2b6feb15ec0f4294464ef7b27ec9945','index.html':'1aa11a1c46ebaea4748daf91ff3a4e39fd07637f','package.json':'af72ba27c31ed7d3c8d01f4036937331af6f0c3c','package-lock.json':'ea49758d2445dcc6925dbf4febc5bc0844c50b95','vite.config.js':'2553885f37533661066f19abfceb0fa5e81ab132','.env.production':'15eace438f52abaa4e75ae200f6ca8d0d933a3bc'})){
   assert.ok(workflow.includes('git rev-parse HEAD:'+path+')\" = \"'+pin+'\"'),path)
  }
+})
+
+ test('SWTB67 separates backend compatibility identity, frontend tree and exact main SHA in receipt',()=>{
+ const workflow=read('.github/workflows/pages.yml').toString()
+ const src='c5936ca5e2b6feb15ec0f4294464ef7b27ec9945',backend='7a05b7e79c0f075b8e09534d0d67c348ab3a0bec'
+ assert.ok(workflow.includes('Backend compatibility identity: '+backend))
+ assert.ok(workflow.includes('Frontend source tree: $(git rev-parse HEAD:src)'))
+ assert.ok(workflow.includes('Source commit: $GITHUB_SHA'))
+ assert.ok(workflow.includes('git rev-parse HEAD:src)" = "'+src+'"'))
+ assert.ok(!workflow.includes('c597680e43ef88a72d59cf9ecb999c94c00a8df7'))
+ assert.ok(!workflow.includes('Accepted application release:'))
+ assert.notEqual(src,backend)
+ const checkout=workflow.split('      - name: Verify checkout\n')[1]?.split('        run: |\n')[1]?.split('\n      - name:')[0]
+ assert.ok(checkout)
+ const script=checkout.split('\n').map(line=>line.replace(/^ {10}/,'')).join('\n')
+ const head=spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8'});assert.equal(head.status,0)
+ const run=sha=>spawnSync('bash',['-c',script],{env:{PATH:process.env.PATH,GITHUB_SHA:sha},encoding:'utf8'})
+ const good=run(head.stdout.trim());assert.ifError(good.error);assert.equal(good.status,0,good.stderr)
+ const bad=run('0'.repeat(40));assert.ifError(bad.error);assert.notEqual(bad.status,0)
 })
