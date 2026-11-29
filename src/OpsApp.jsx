@@ -875,6 +875,7 @@ function AdminView({ onLogout, navigation, setNavigation:commitNavigation, refre
       {adminSection === 'work' && <ManagerDraftContext.Provider value={activeDraftGuard}><AdminOperations navigation={navigation} setNavigation={setNavigation}
         assignmentReceiptPort={assignmentReceiptPort}
         refreshRevision={refreshRevision + manualWorkRevision}
+        workReadRevision={assignmentReceiptPort?.batchWorkspace?.mode==='typed-release'?manualWorkRevision:undefined}
         hideSectionTabs={managerShellEnabled} loadOriginalCandidates={getOperationsCandidates} workPoolRouteFence={routeFence} /></ManagerDraftContext.Provider>}
       {issuedCredentials && (
         <div className="ops-modal" role="dialog" aria-modal="true" aria-labelledby="ops-credentials-title">

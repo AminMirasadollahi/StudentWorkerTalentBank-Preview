@@ -1,4 +1,4 @@
-# SWTB67: owner-authorized frontend stabilization preparation only.
+# SWTB82: owner-authorized SWTB75–81 frontend UI/UX package preparation only.
 # Existing typed release ID is the backend compatibility identity; exact frontend tree and main SHA are separate gates.
 # Manual main-only deployment; no merge, variables or dispatch authorized by this change.
 # Never merge or dispatch without coordinated Production release authorization.
@@ -61,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD:src)" = "c5936ca5e2b6feb15ec0f4294464ef7b27ec9945"
+          test "$(git rev-parse HEAD:src)" = "7751966fd95684dfef56e52aad152d858194935c"
           test "$(git rev-parse HEAD:index.html)" = "1aa11a1c46ebaea4748daf91ff3a4e39fd07637f"
           test "$(git rev-parse HEAD:package.json)" = "af72ba27c31ed7d3c8d01f4036937331af6f0c3c"
           test "$(git rev-parse HEAD:package-lock.json)" = "ea49758d2445dcc6925dbf4febc5bc0844c50b95"

@@ -9,7 +9,7 @@ const tool=process.env.SWTB23_BROWSER_TOOL_DIR
 if(!tool)throw Error('BROWSER_TOOL_DIR_REQUIRED')
 const {chromium}=createRequire(resolve(tool,'package.json'))('playwright')
 const ref='pmwxryavkrjcdobwkryw'
-for(const n of ['MANAGER_SHELL_UI','TASKS_FOCUS_UI','WORK_POOL_FOCUS_UI','REVIEW_FOCUS_UI','HISTORY_FOCUS_UI'])process.env['VITE_SWTB22_'+n]='true'
+for(const n of ['MANAGER_SHELL_UI','TASKS_FOCUS_UI','WORK_POOL_FOCUS_UI','REVIEW_FOCUS_UI','HISTORY_FOCUS_UI','PRESENCE_FOCUS_UI'])process.env['VITE_SWTB22_'+n]='true'
 Object.assign(process.env,{NODE_ENV:'production',VITE_SWTB32_TYPED_ASSIGNMENT_RELEASE:'true',VITE_SWTB32_TYPED_RELEASE_PROJECT_REF:ref,VITE_SWTB32_TYPED_RELEASE_ID:'a'.repeat(40),VITE_SWTB28_STAGING_REVIEW_UI:'false',VITE_SWTB22_RECOVERY_REVIEW_UI:'false',VITE_SWTB22_RECOVERY_RELEASE_UI:'true',VITE_SWTB22_RECOVERY_RELEASE_PROJECT_REF:ref,VITE_SWTB23_WORKER_POLICY_RELEASE:'true',VITE_SWTB24_R5_MANAGER_IA_UI:'true',VITE_SWTB19_UNIFIED_WORK_UI:'true',VITE_SWTB21_WORK_POOL_UI:'true',VITE_SWTB21_TERM_MEMBERSHIP_UI:'false',VITE_SWTB18_PRESENCE_APPROVAL_UI:'false',VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',VITE_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fake_build_only'})
 const out=resolve('test-results/swtb61-resume-diagnostic')
 await mkdir(out,{recursive:true})
@@ -37,6 +37,46 @@ try{
  assert.deepEqual((await calls()).map(x=>x.route),['ops_assignment_typed_release_status_v2'])
  await page.evaluate(()=>globalThis.__qaTypedRelease.ready(true))
  await button('بررسی مجدد دسترسی').click();await state('idle')
+ // Real manager team calendar in the normal production-mode synthetic OpsApp.
+ await route('availability').click();await state('idle')
+ const calendar=page.locator('.swtb22-manager-teamcal')
+ const inspector=calendar.locator('#swtb22-presence-day-inspector')
+ const week=calendar.locator('.ow-teamcal-week')
+ const month=calendar.locator('.ow-teamcal-month')
+ await calendar.waitFor()
+ assert.equal(await week.locator('.ow-teamcal-week-row').count(),7)
+ assert.ok(await month.locator('.ow-teamcal-day').count()>=29)
+ assert.equal(await inspector.count(),0)
+ assert.equal(await calendar.locator('[aria-pressed="true"]').count(),0)
+ const layout=await calendar.evaluate(root=>{
+  const a=root.querySelector('.ow-teamcal-week').getBoundingClientRect(),b=root.querySelector('.ow-teamcal-month').getBoundingClientRect()
+  return {adjacent:Math.abs(a.top-b.top)<12&&(a.right<=b.left+5||b.right<=a.left+5),week:a.width,month:b.width,overflow:document.documentElement.scrollWidth>innerWidth+2}
+ })
+ assert.ok(layout.adjacent&&layout.week>320&&layout.month>260&&!layout.overflow,JSON.stringify(layout))
+ await page.screenshot({path:resolve(out,'swtb80-manager-calendar-desktop.png')})
+ await week.getByRole('button',{name:'هفته بعد',exact:true}).click()
+ assert.equal(await inspector.count(),0)
+ const future=week.locator('.ow-teamcal-week-row').first()
+ await future.click();await inspector.waitFor()
+ assert.equal(await calendar.locator('.ow-teamcal-week-row[aria-pressed="true"]').count(),1)
+ assert.equal(await calendar.locator('.ow-teamcal-day[aria-pressed="true"]').count(),1)
+ assert.equal(await inspector.locator('h3').evaluate(e=>e===document.activeElement),true)
+ const dayText=await inspector.locator('h3').textContent()
+ await page.screenshot({path:resolve(out,'swtb80-manager-calendar-day.png')})
+ await inspector.locator('.swtb22-presence-person-actions button:not([disabled])').first().click()
+ const individual=page.locator('dialog.ow-presence-date-dialog[open]')
+ await individual.waitFor()
+ await individual.getByRole('button',{name:'بستن',exact:true}).click()
+ await button('بازگشت به برنامه همه دانشجوکارها').click()
+ await inspector.waitFor()
+ assert.equal(await inspector.locator('h3').textContent(),dayText)
+ await inspector.getByRole('button',{name:'بستن جزئیات',exact:true}).click()
+ await inspector.waitFor({state:'detached'})
+ await page.setViewportSize({width:390,height:844})
+ assert.ok(await calendar.evaluate(root=>{const a=root.querySelector('.ow-teamcal-week').getBoundingClientRect(),b=root.querySelector('.ow-teamcal-month').getBoundingClientRect();return b.top>=a.bottom-2&&document.documentElement.scrollWidth<=innerWidth+2}))
+ await page.screenshot({path:resolve(out,'swtb80-manager-calendar-mobile.png')})
+ await page.setViewportSize({width:1440,height:900})
+ console.log('SWTB80_MANAGER_CALENDAR_ADJACENT_ON_DEMAND_RESTORE_MOBILE_PASS')
  await route('tasks').click();await state('idle')
  // Deterministic activation events in actual Chrome, with the existing synthetic server.
  // Not a real-account or OS focus acceptance; no reserve/commit/ack requests.
@@ -138,11 +178,27 @@ try{
  await choices.getByRole('button',{name:/انتشار فرصت کاری/}).click()
  const opportunity=page.locator('.swtb19-unified-work__form')
  await opportunity.waitFor({timeout:15000})
+ const offerDialog=page.getByRole('dialog',{name:'انتشار فرصت کاری',exact:true})
+ await offerDialog.waitFor()
+ assert.equal(await offerDialog.evaluate(e=>e.matches(':modal')),true)
  const offerTitle=opportunity.getByLabel('عنوان کار',{exact:true})
  const offerDescription=opportunity.getByLabel(/شرح کار و نتیجه مورد انتظار/)
  await offerTitle.fill('SWTB65 SYNTHETIC OPPORTUNITY')
  await offerDescription.fill('شرح مصنوعی برای سنجش حفظ فرم')
  await page.screenshot({path:resolve(out,'05-opportunity-before.png')})
+ await page.keyboard.press('Escape')
+ await offerDialog.waitFor({state:'detached'})
+ assert.equal(await common.evaluate(e=>e===document.activeElement),true)
+ await common.click()
+ await choices.getByRole('button',{name:/انتشار فرصت کاری/}).click()
+ await offerDialog.waitFor()
+ assert.equal(await offerTitle.inputValue(),'SWTB65 SYNTHETIC OPPORTUNITY')
+ assert.equal(await offerDescription.inputValue(),'شرح مصنوعی برای سنجش حفظ فرم')
+ await page.setViewportSize({width:390,height:844})
+ assert.equal(await offerDialog.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&e.scrollWidth<=e.clientWidth+2}),true)
+ await page.screenshot({path:resolve(out,'swtb79-opportunity-mobile.png')})
+ await page.setViewportSize({width:1440,height:900})
+ console.log('SWTB79_OPPORTUNITY_NATIVE_MODAL_ESCAPE_REOPEN_MOBILE_PASS')
  const previous=await measure()
  const other=await context.newPage()
  let nativeLeave=false
@@ -168,11 +224,44 @@ try{
  await page.screenshot({path:resolve(out,'06-opportunity-after.png')})
  console.log('SWTB65_OPPORTUNITY_CONTROLLED_RESUME_PASS')
  if(nativeLeave)console.log('SWTB65_NATIVE_TAB_ACTIVATION_OBSERVED_AND_DRAFT_PASS')
+ // Opt-in fake opportunity server. Simulate committed create with lost response;
+ // never send a real network request or re-use this hook outside the test harness.
+ await page.evaluate(()=>{
+  let record=null,count=0
+  globalThis.__qaOpportunityFixture={
+   create:async({requestId,payload})=>{
+    if(++count!==1||record)throw Error('SYNTHETIC_DUPLICATE_CREATE')
+    record={requestId,payload:structuredClone(payload)}
+    throw Error('SYNTHETIC_RESPONSE_LOST_AFTER_COMMIT')
+   },
+   read:()=>record?{ok:true,templates:[{id:'qa-template',title:record.payload.title,description:record.payload.description,unit:record.payload.unitCode,kind:'general',state:'active'}],opportunities:[{id:'qa-offer',template_id:'qa-template',manager_request_id:record.requestId,state:'published',date:record.payload.startDate,end_date:record.payload.endDate,effort_budget_minutes:record.payload.totalMinutes,reserved_minutes:0,claimed_count:0,capacity:1}]}:{ok:true,templates:[],opportunities:[]},
+   count:()=>count
+  }
+ })
+ await offerDialog.getByRole('button',{name:'ثبت و انتشار کار',exact:true}).click()
+ const recover=offerDialog.getByRole('button',{name:'بررسی نتیجه از سرور',exact:true})
+ await recover.waitFor({timeout:15000})
+ assert.equal(await offerDialog.getByRole('button',{name:'بستن و حفظ پیش‌نویس',exact:true}).isDisabled(),true)
+ assert.equal(await offerDialog.getByRole('button',{name:'ثبت و انتشار کار',exact:true}).isDisabled(),true)
+ await page.keyboard.press('Escape')
+ assert.equal(await offerDialog.evaluate(e=>e.matches(':modal')),true)
+ await page.screenshot({path:resolve(out,'swtb79-opportunity-unknown.png')})
+ await recover.click()
+ await offerDialog.waitFor({state:'detached',timeout:15000})
+ await page.getByText('ثبت قبلی در سرور تأیید شد؛ هیچ کار تکراری ساخته نشد.',{exact:true}).waitFor()
+ assert.equal(await page.evaluate(()=>globalThis.__qaOpportunityFixture.count()),1)
+ await page.evaluate(()=>{delete globalThis.__qaOpportunityFixture})
+ await common.click()
+ await choices.getByRole('button',{name:/انتشار فرصت کاری/}).click()
+ await offerDialog.waitFor()
+ await offerTitle.fill('SWTB79 NEW UNSENT DRAFT')
+ console.log('SWTB79_OPPORTUNITY_UNKNOWN_RESULT_MODAL_RECOVERY_NO_DUPLICATE_PASS')
  // Actual denied typed admission must discard the retained protected UI.
  await page.evaluate(()=>{globalThis.__qaTypedRelease.ready(false);globalThis.__qaDayBatch.refresh()})
  await state('blocked');await physical.waitFor({state:'detached'})
  assert.equal(await common.count(),0)
  assert.equal(await opportunity.count(),0)
+ assert.equal(await offerDialog.count(),0)
  await page.evaluate(()=>globalThis.__qaTypedRelease.ready(true))
  await button('بررسی مجدد دسترسی').click();await state('idle')
  await route('tasks').click();await state('idle')

@@ -140,24 +140,27 @@ try{
  assert.ok(await page.locator('.swtb22-manager-teamcal .ow-teamcal-day').count()>=29)
  assert.equal(await page.locator('.swtb22-manager-teamcal dialog').count(),0,
   'manager group day inspector must be inline, unlike legacy worker popup')
- assert.equal(await page.locator('.swtb22-presence-day-inspector').count(),1)
- assert.equal(await page.locator('.ow-teamcal-day[aria-pressed="true"]').count(),1)
- assert.equal(await page.locator('.ow-teamcal-week-row[aria-pressed="true"]').count(),1)
+ assert.equal(await page.locator('.swtb22-presence-day-inspector').count(),0,'day inspector is on demand')
+ assert.equal(await page.locator('.ow-teamcal-day[aria-pressed="true"]').count(),0)
+ assert.equal(await page.locator('.ow-teamcal-week-row[aria-pressed="true"]').count(),0)
  const presenceLayout=await page.locator('.swtb22-manager-teamcal').evaluate(root=>{
   const week=root.querySelector('.ow-teamcal-week').getBoundingClientRect()
-  const aside=root.querySelector('.swtb22-presence-day-inspector').getBoundingClientRect()
-  return {weekWidth:week.width,inspectorWidth:aside.width,
-   sideBySide:week.right<=aside.left+4||aside.right<=week.left+4,
+  const month=root.querySelector('.ow-teamcal-month').getBoundingClientRect()
+  return {weekWidth:week.width,monthWidth:month.width,
+   sideBySide:Math.abs(week.top-month.top)<12&&(week.right<=month.left+5||month.right<=week.left+5),
    overflow:document.documentElement.scrollWidth>window.innerWidth+1}
  })
- assert.ok(presenceLayout.weekWidth>430,'calendar needs a usable week/month column: '+JSON.stringify(presenceLayout))
- assert.ok(presenceLayout.inspectorWidth>260,'inspector must not be a collapsed sliver: '+JSON.stringify(presenceLayout))
- assert.equal(presenceLayout.sideBySide,true,'desktop day inspector sits beside the calendar')
+ assert.ok(presenceLayout.weekWidth>320&&presenceLayout.monthWidth>260,'both calendar columns must be usable: '+JSON.stringify(presenceLayout))
+ assert.equal(presenceLayout.sideBySide,true,'desktop week and month sit side by side')
  assert.equal(presenceLayout.overflow,false)
  await page.screenshot({path:resolve(output,'12-integrated-manager-week-month-day-1440.png'),fullPage:true})
  await page.getByRole('button',{name:'هفته بعد'}).click()
+ assert.equal(await page.locator('.swtb22-presence-day-inspector').count(),0)
+ await page.locator('.swtb22-manager-teamcal .ow-teamcal-week-row').first().click()
+ await page.locator('.swtb22-presence-day-inspector').waitFor()
  assert.equal(await page.locator('.ow-teamcal-day[aria-pressed="true"]').count(),1)
  assert.equal(await page.locator('.ow-teamcal-week-row[aria-pressed="true"]').count(),1)
+ assert.equal(await page.locator('.swtb22-presence-day-inspector h3').evaluate(e=>e===document.activeElement),true)
  await page.screenshot({path:resolve(output,'13-selected-future-day-inspector-1440.png'),fullPage:true})
  const currentInspectorLabel=await page.locator('.swtb22-presence-day-inspector h3').textContent()
  await page.locator('.swtb22-presence-person-actions button:not([disabled])').first().click()
@@ -437,6 +440,9 @@ try{
  await page.getByText(unknown,{exact:true}).waitFor()
  assert.equal(await page.locator('dialog[open]').count(),0)
  await page.getByRole('button',{name:'تقویم آزمایشی'}).click()
+ await page.locator('.swtb22-manager-teamcal .ow-teamcal-week-row.is-today').waitFor()
+ assert.equal(await page.locator('.swtb22-presence-day-inspector').count(),0,'day details require explicit selection even with unresolved receipt')
+ await page.locator('.swtb22-manager-teamcal .ow-teamcal-week-row.is-today').click()
  await page.locator('.swtb22-presence-day-inspector').waitFor()
  await page.getByRole('button',{name:'تعریف کار در این تاریخ'}).click()
  await calendarDialog.waitFor()

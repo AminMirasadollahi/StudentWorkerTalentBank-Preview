@@ -178,16 +178,18 @@ export default function TypedAssignmentManagerHost({fixture,ownerFactory,portMod
   i.clearSchedule();i.terminal=true;i.verified=false;i.retainView=false;i.revision++;i.data=null;i.readGate.invalidate();i.drafts.clearRetained();i.owner.terminate();redraw(i)
   return onLogout?.()
  }
- const panel=<section className="swtb30-recovery-panel" dir="rtl" aria-label={workspace?'مالک مشترک واگذاری':undefined} data-state={workspace?snap.state:undefined}>
+ // Quiet state is presentation only; no authority or recovery actions change.
+ const quietReady=portMode==='typed-release'&&i.verified&&!checking&&!i.uiBusy&&!i.ack&&snap.state==='idle'&&snap.releaseCapability==='ready'
+ const panel=<section className={'swtb30-recovery-panel'+(quietReady?' swtb76-recovery-quiet':'')} dir="rtl" aria-label={workspace?'مالک مشترک واگذاری':undefined} data-state={workspace?snap.state:undefined}>
   {portMode==='typed-release'&&workspace&&(!i.verified||checking)&&typeof onLogout==='function'&&<button type="button" className="report-btn report-btn--light" onClick={guardedLogout}>خروج</button>}
   {!i.verified&&<><p role="status">{i.terminal?'نشست قبلی پایان یافته است.':'در حال بررسی دسترسی یا دسترسی تأیید نشده است.'}</p>{!i.terminal&&<button type="button" className="report-btn report-btn--primary" onClick={i.schedule}>بررسی مجدد دسترسی</button>}</>}
   {fixture.mode==='staging-review'&&<p role="status">محیط آزمایشی مستقل؛ این نسخه برای انتشار عمومی نیست.</p>}
   {portMode==='typed-release'&&i.verified&&!checking&&s.releaseCapability==='recover_only'&&<p role="status">ثبت درخواست جدید موقتاً متوقف است. می‌توانید وضعیت درخواست قبلی و رسید آن را بررسی و تعیین تکلیف کنید.</p>}
-  {portMode==='typed-release'&&i.verified&&!checking&&!i.uiBusy&&<button type="button" className="report-btn report-btn--light" onClick={i.schedule}>بررسی مجدد آمادگی واگذاری</button>}
+  {portMode==='typed-release'&&i.verified&&!checking&&!i.uiBusy&&!quietReady&&<button type="button" className="report-btn report-btn--light" onClick={i.schedule}>بررسی مجدد آمادگی واگذاری</button>}
   {i.verified&&<section className="swtb30-recovery-content" aria-label="بازیابی مشترک واگذاری" data-recovery-state={snap.state}>
    <p role="status">{snap.state==='idle'?(snap.releaseCapability==='recover_only'?'درخواست فعالی برای بازیابی باقی نمانده است.':'مسیر واگذاری آماده است.'):snap.state==='committed'?(snap.kind==='desk_cancel_v1'?'لغو نوبت و وظیفه مرتبط تأیید شد؛ این رسید تأیید ساعت نیست.':'ثبت واگذاری تأیید شد؛ این رسید تأیید ساعت نیست.'):snap.state==='cancelled'?(snap.kind==='desk_cancel_v1'?'درخواست لغو نوبت کنار گذاشته شد؛ این نتیجه به معنی لغو نوبت نیست.':'لغو درخواست تأیید شد.'):snap.state==='reserved'?(snap.kind==='desk_cancel_v1'?'درخواست لغو نوبت رزرو شده است؛ هنوز لغو نهایی نشده است.':'درخواست رزرو شده است؛ هنوز کاری ثبت نشده است.'):snap.state==='shift_unconfirmed'?'نتیجه لغو شیفت نامشخص است؛ ثبت جدید مسدود است.':'در حال بررسی یا تعیین تکلیف وضعیت عملیات.'}</p>
    {snap.receipt?.kind==='batch_direct_v1'&&<p data-testid="batch-receipt-summary">{fa(snap.receipt.result.pair_count)} تخصیص · {fa(snap.receipt.result.standard_person_minutes)} دقیقه زمان استاندارد</p>}
-   {button('بررسی وضعیت درخواست','discover','canDiscover')}
+   {quietReady?<details className="swtb76-recovery-tools"><summary>کنترل‌های واگذاری</summary><div>{button('بررسی وضعیت درخواست','discover','canDiscover')}<button type="button" className="report-btn report-btn--light" onClick={i.schedule}>بررسی مجدد آمادگی واگذاری</button></div></details>:button('بررسی وضعیت درخواست','discover','canDiscover')}
    {button('تکرار آماده‌سازی همان درخواست','retryReserve','canRetryReserve')}
    {button('ثبت نهایی درخواست رزروشده','commit','canCommit')}
    {button(snap.kind==='desk_cancel_v1'?'انصراف از درخواست لغو نوبت':'لغو ایمن درخواست','cancel','canCancel')}

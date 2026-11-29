@@ -24,3 +24,17 @@
 .swtb24-batch-preview .swtb24-batch-matrix-scroll{border:1px solid #dbe3e5;border-radius:6px}
 .swtb24-batch-preview .swtb24-batch-matrix-scroll table{margin:0}
 .swtb24-batch-preview .swtb24-batch-result p{line-height:1.65}
+
+/* SWTB81: filtered view only; full authoritative draft remains unchanged. */
+.swtb81-matrix{display:grid;gap:.5rem;min-width:0;margin-block:.75rem}
+.swtb81-matrix h3,.swtb81-matrix p{margin:0;line-height:1.65}
+.swtb81-matrix-tools{display:flex;align-items:flex-end;gap:.5rem;flex-wrap:wrap}
+.swtb81-matrix-tools>.report-field{flex:1 1 12rem;min-width:0}
+.swtb81-matrix-count{flex-basis:100%;color:#536b75;font-size:.8rem}
+.swtb81-matrix-scroll{position:relative;max-width:100%;overflow-x:auto;isolation:isolate}
+.swtb81-matrix-scroll th:first-child{position:sticky;inset-inline-start:0;z-index:1;background:#f4f8f9;box-shadow:-1px 0 0 #dbe3e5}
+.swtb81-matrix-scroll thead th{background:#f4f8f9}
+.swtb81-matrix-scroll tbody th small{display:block;color:#536b75;font-size:.75rem;margin-top:.2rem}
+.swtb81-matrix-scroll td.is-selected{background:#e7f4ef}
+.swtb81-matrix-missing{display:grid;gap:.35rem;border-inline-start:3px solid #b57930;padding:.5rem}
+.swtb81-matrix-scroll:focus-visible{outline:2px solid #176d76;outline-offset:2px}

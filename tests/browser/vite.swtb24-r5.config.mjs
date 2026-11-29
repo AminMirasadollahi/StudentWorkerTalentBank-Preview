@@ -8,7 +8,8 @@ const api=[
  '{id:"gen",title:"ثبت مشخصات منابع",unit:"library",kind:"general",state:"active",estimated_minutes:60},',
  '{id:"desk",title:"پاسخ‌گویی میز امانت",unit:"library",kind:"library_desk",state:"active",estimated_minutes:60}],',
  'opportunities:globalThis.__qaGeneralOffers||[]});',
- 'export const getManagerUnifiedWorkPool=async()=>({ok:true,templates:[],opportunities:[]});',
+ 'export const getManagerUnifiedWorkPool=async()=>globalThis.__qaOpportunityFixture?.read?.()||({ok:true,templates:[],opportunities:[]});',
+ 'export const createUnifiedWorkPackage=async args=>{if(globalThis.__qaOpportunityFixture?.create)return globalThis.__qaOpportunityFixture.create(args);globalThis.__qaWriteAttempts++;throw Error("NO_WRITES")};',
  'export const getManagerDeskWorkPool=async()=>({ok:true,scope:"manager_desk_offers",offers:globalThis.__qaDeskOffers||[]});',
  // Real AdminOperations/TaskAssignmentEditor in this fixture, but fake-only data:
  'export const getAdminWorkV2=async()=>{if(globalThis.__qaAssignmentReadFail===true)throw Error("SYNTHETIC_READ_FAILED");return globalThis.__qaAdminWork;}',
@@ -23,7 +24,7 @@ const api=[
  'saveOperationsTerm','saveOperationsAllocation','saveOperationsBudgetPool',
  'requestProfileChange','reviewProfileChange','setWorkerState'].map(name=>
   `export const ${name}=async()=>{globalThis.__qaWriteAttempts++;throw Error("NO_WRITES")};`),
- ...['createUnifiedWorkPackage','updateUnifiedWorkDescription','createWorkTemplate','createWorkOpportunity','setWorkOpportunityState',
+ ...['updateUnifiedWorkDescription','createWorkTemplate','createWorkOpportunity','setWorkOpportunityState',
     'createDeskWorkTemplate','createDeskWorkOffer','setDeskWorkOfferState'].map(name=>
    `export const ${name}=async()=>{globalThis.__qaWriteAttempts++;throw Error("NO_WRITES")};`),
 ].join('\n')

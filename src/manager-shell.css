@@ -343,3 +343,13 @@
 .swtb22-manager-enabled .ow-manager-kpi-action small{font-size:.75rem}
 .swtb22-manager-enabled .ow-manager-kpi-action b{font-size:1.12rem}
 @media(max-width:650px){.swtb30-recovery-content>button{min-height:40px}.swtb22-manager-enabled .swtb22-task-editor-dialog-head{position:static}}
+
+/* SWTB76: calm ready state; all recovery states retain existing hierarchy. */
+.swtb76-recovery-quiet .swtb30-recovery-content{padding:.3rem .65rem;gap:.3rem;background:#f7faf9}
+.swtb76-recovery-quiet .swtb30-recovery-content>p:first-child{flex:1 1 11rem;font-size:.78rem}
+.swtb76-recovery-tools{min-width:0;max-width:100%;font-size:.78rem;color:#174e57}
+.swtb76-recovery-tools>summary{cursor:pointer;padding:.3rem .5rem;border-radius:.35rem;line-height:1.6}
+.swtb76-recovery-tools>summary:focus-visible,.swtb76-recovery-tools button:focus-visible{outline:2px solid #176d76;outline-offset:2px}
+.swtb76-recovery-tools>div{display:flex;flex-wrap:wrap;gap:.35rem;padding-block:.35rem}
+.swtb76-recovery-tools button{font:inherit;min-height:2rem;border:1px solid #a8c4c7;background:#fff;color:#174e57;border-radius:.4rem;padding:.3rem .55rem;cursor:pointer}
+@media(max-width:650px){.swtb76-recovery-tools>summary,.swtb76-recovery-tools button{min-height:40px}.swtb76-recovery-tools>div{flex-direction:column}}

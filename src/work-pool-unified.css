@@ -114,3 +114,13 @@
 .swtb19-unified-work__edit textarea{width:100%;min-height:12rem;
  resize:vertical;line-height:1.95;white-space:pre-wrap}
 .swtb19-unified-work__edit-hint{font-size:.82rem;line-height:1.85}
+
+/* SWTB79: same composer and receipt controls, native modal presentation only. */
+.swtb79-opportunity-dialog{width:min(calc(100vw - 2rem),58rem);max-height:calc(100dvh - 2rem);box-sizing:border-box;padding:1rem}
+.swtb79-opportunity-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;flex-wrap:wrap;padding-bottom:.75rem;border-bottom:1px solid #dbe8ea;margin-bottom:.75rem}
+.swtb79-opportunity-heading h2{font-size:1.15rem;margin:0 0 .25rem;outline:none}
+.swtb79-opportunity-heading p{margin:0;line-height:1.7}
+.swtb79-opportunity-dialog .swtb19-unified-work__form{width:100%;box-sizing:border-box;border:0;background:transparent;padding:.3rem 0 0}
+.swtb79-opportunity-status{display:grid;gap:.5rem}
+.swtb79-opportunity-status:empty{display:none}
+@media(max-width:480px){.swtb79-opportunity-dialog{padding:.75rem}.swtb79-opportunity-heading button{min-height:44px}}

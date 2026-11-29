@@ -1,4 +1,4 @@
-// SWTB67: exact stabilization frontend tree, unchanged backend compatibility ID,
+// SWTB82: exact SWTB75–81 frontend tree, unchanged backend compatibility ID,
 // real normal Vite entry, Production-shaped
 // flags, synthetic public key. Build only: no HTTP, browser, Pages or deploy.
 import test from 'node:test'
@@ -14,11 +14,11 @@ const ref='pmwxryavkrjcdobwkryw'
 const fake='sb_publishable_swtb43_build_only'
 const pins=Object.freeze({
   ".env.production": "15eace438f52abaa4e75ae200f6ca8d0d933a3bc",
-  ".github/workflows/pages.yml": "20bdc7d75c066b753562eda33f4e25ebc550896a",
+  ".github/workflows/pages.yml": "b8058f7f13dedd458788e630529d30948ead25ef",
   "index.html": "1aa11a1c46ebaea4748daf91ff3a4e39fd07637f",
   "package-lock.json": "ea49758d2445dcc6925dbf4febc5bc0844c50b95",
   "package.json": "af72ba27c31ed7d3c8d01f4036937331af6f0c3c",
-  "src": "c5936ca5e2b6feb15ec0f4294464ef7b27ec9945",
+  "src": "7751966fd95684dfef56e52aad152d858194935c",
   "vite.config.js": "2553885f37533661066f19abfceb0fa5e81ab132"
 })
 const env=Object.freeze({
@@ -31,7 +31,7 @@ const env=Object.freeze({
 })
 const preserved=['VITE_SWTB22_MANAGER_SHELL_UI','VITE_SWTB22_WORK_POOL_FOCUS_UI','VITE_SWTB22_TASKS_FOCUS_UI','VITE_SWTB22_PRESENCE_FOCUS_UI','VITE_SWTB22_REVIEW_FOCUS_UI','VITE_SWTB22_HISTORY_FOCUS_UI','VITE_SWTB22_TERM_FOCUS_UI','VITE_OPS_EMAIL_INVITES_AVAILABLE','VITE_SWTB17_MANAGER_V3_IDENTITY_FALLBACK','VITE_SWTB18_PRESENCE_APPROVAL_UI','VITE_SWTB19_UNIFIED_WORK_UI']
 function git(...args){return execFileSync('git',args,{encoding:'utf8'}).trim()}
-test('accepted stabilization frontend tree and protected Pages remain exact',()=>{
+test('accepted SWTB75–81 frontend tree and protected Pages remain exact',()=>{
  for(const [path,pin] of Object.entries(pins))assert.equal(git('rev-parse','HEAD:'+path),pin,path)
  assert.equal(git('status','--porcelain','--','src','index.html','package.json','vite.config.js','.env.production','.github/workflows/pages.yml'),'')
  // Operations release CI may install dependencies without changing runtime source.
