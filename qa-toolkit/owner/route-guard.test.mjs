@@ -13,11 +13,12 @@ async function server(fn){
  return {s,origin:'http://127.0.0.1:'+s.address().port};
 }
 test('actual Chrome route adapter: allow explicit read, deny mutation/foreign/redirect/websocket',async()=>{
- let redirected=0,write=0,reads=0,upgrade=0,redirectMode=false,external=0;
+ let redirected=0,write=0,reads=0,upgrade=0,redirectMode=false,external=0,discovers=0,active=false;
  const api=await server((req,res)=>{
   res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Headers','content-type');res.setHeader('Access-Control-Allow-Methods','GET,POST,OPTIONS');
   if(req.method==='OPTIONS'){res.writeHead(204);res.end();return;}
   if(req.url==='/rest/v1/rpc/ops_is_admin'){reads++;if(redirectMode){res.writeHead(302,{Location:'/mutate'});res.end();}else{res.setHeader('Content-Type','application/json');res.end('true');}return;}
+  if(req.url==='/rest/v1/rpc/ops_assignment_batch_control_v1'){discovers++;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true,epoch:0,active:active?{kind:'batch_direct_v1'}:null}));return;}
   if(req.url==='/mutate')redirected++;else write++;
   res.end('false');
  });
@@ -29,7 +30,7 @@ test('actual Chrome route adapter: allow explicit read, deny mutation/foreign/re
   else if(req.url.endsWith('.css')){res.setHeader('Content-Type','text/css');res.end('');}
   else{res.writeHead(404);res.end();}
  });
- const c={...CONTRACT,state:'ACCEPTED_READ_ONLY',catalogReceipt:'SYNTHETIC_TEST_ONLY',approved:['ops_is_admin'],siteOrigin:site.origin,basePath:'/app/',apiOrigin:api.origin,entry:'index-good.js',style:'index-good.css',assets:['index-good.js','index-good.css']};
+ const c={...CONTRACT,state:'ACCEPTED_READ_ONLY',catalogReceipt:'SYNTHETIC_TEST_ONLY',approved:['ops_is_admin'],mode:'operational',role:'manager',siteOrigin:site.origin,basePath:'/app/',apiOrigin:api.origin,entry:'index-good.js',style:'index-good.css',assets:['index-good.js','index-good.css']};
  const report={network:{},blocked:{}};let browser;
  try{
   browser=await chromium.launch({headless:true,channel:'chrome',args:['--no-sandbox','--disable-background-networking']});
@@ -42,6 +43,11 @@ test('actual Chrome route adapter: allow explicit read, deny mutation/foreign/re
   assert.equal(await post(other.origin+'/unexpected'),false);
   redirectMode=true;assert.equal(await post(api.origin+'/rest/v1/rpc/ops_is_admin'),false);
   await page.evaluate(url=>new Promise(resolve=>{const ws=new WebSocket(url);const done=()=>resolve();ws.onerror=done;ws.onclose=done;setTimeout(()=>{ws.close();resolve();},1000);}),api.origin.replace('http:','ws:')+'/socket');
+  redirectMode=false;
+  const control=api.origin+'/rest/v1/rpc/ops_assignment_batch_control_v1';
+  const action=(a)=>page.evaluate(async ({u,a})=>{try{return (await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_action:a,p_epoch:null,p_request_id:null})})).ok;}catch{return false;}},{u:control,a});
+  assert.equal(await action('discover'),true);assert.equal(await action('cancel'),false);assert.equal(discovers,1);
+  active=true;assert.equal(await action('discover'),false);assert.equal(guard.halted(),true);assert.equal(await post(api.origin+'/rest/v1/rpc/ops_is_admin'),false);assert.equal(discovers,2);
   assert.equal(reads,2);assert.equal(write,0);assert.equal(redirected,0);assert.equal(external,0);assert.equal(upgrade,0);
   assert.ok(report.blocked.RPC_NOT_APPROVED>=1);assert.ok(report.blocked.FOREIGN_ORIGIN>=1);assert.ok(report.blocked.REDIRECT_OR_UNEXPECTED_STATUS>=1);assert.ok(report.blocked.WEBSOCKET>=1);
   await ctx.close();

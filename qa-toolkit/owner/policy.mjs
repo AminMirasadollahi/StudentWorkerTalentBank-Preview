@@ -1,6 +1,6 @@
 // Pure policy; no I/O. Production runner passes only its committed contract.
 export function assertReady(c){
- if(c.state!=='ACCEPTED_READ_ONLY'||!c.catalogReceipt||!c.approved.length||
+ if(c.state!=='ACCEPTED_READ_ONLY'||!c.catalogReceipt||!Array.isArray(c.approved)||!c.approved.length||
     c.approved.some(n=>!Object.hasOwn(c.candidates,n)||!c.reviewedReads?.includes(n)||c.controls.includes(n)))throw Error('CATALOG_REVIEW_REQUIRED');
 }
 const denied=reason=>({allowed:false,kind:'blocked',reason});
@@ -12,6 +12,7 @@ export function classify(c,{url,method,body,headers={}}){
  let u;try{u=new URL(url);}catch{return denied('INVALID_URL');}
  if(u.username||u.password||u.hash)return denied('INVALID_URL');
  method=String(method).toUpperCase();
+ if(Object.keys(headers).some(k=>['x-http-method-override','x-method-override','x-http-method'].includes(k.toLowerCase())))return denied('METHOD_OVERRIDE');
  const root=u.origin===c.siteOrigin&&(u.pathname===c.basePath||u.pathname===c.basePath+'index.html');
  if(u.origin===c.siteOrigin){
   if(!['GET','HEAD'].includes(method)||u.search)return denied('STATIC_METHOD_OR_QUERY');
@@ -27,7 +28,12 @@ export function classify(c,{url,method,body,headers={}}){
  // No global logout, password resets, invitations, direct table/storage/Edge requests.
  if(!u.pathname.startsWith('/rest/v1/rpc/')||method!=='POST'||u.search)return denied('ENDPOINT_OR_METHOD');
  const name=u.pathname.slice('/rest/v1/rpc/'.length);
- if(c.controls.includes(name))return denied('RECOVERY_CONTROL_NOT_READ_ONLY');
+ if(c.controls.includes(name)){
+  if(c.mode!=='operational'||c.role!=='manager'||!c.discoverApproved?.includes(name))return denied('RECOVERY_CONTROL_NOT_READ_ONLY');
+  if(['content-profile','accept-profile'].some(k=>headers[k]!==undefined&&headers[k]!=='public'))return denied('SCHEMA_NOT_PUBLIC');
+  if(!exact(body,['p_action','p_epoch','p_request_id'])||body.p_action!=='discover'||body.p_epoch!==null||body.p_request_id!==null)return denied('RECOVERY_NOT_DISCOVER');
+  return allowed('discover',name);
+ }
  if(!c.approved.includes(name)||!Object.hasOwn(c.candidates,name))return denied('RPC_NOT_APPROVED');
  if(['content-profile','accept-profile'].some(k=>headers[k]!==undefined&&headers[k]!=='public'))return denied('SCHEMA_NOT_PUBLIC');
  if(!exact(body,c.candidates[name])||!Object.values(body).every(primitive))return denied('RPC_ARGUMENTS');

@@ -1,6 +1,6 @@
 // Pages185 adapter. Source inventory only: NOT approval that a read-named RPC is harmless.
 export const CONTRACT={
- version:'1.0.1-candidate',state:'HELD_OWNER_SCOPE',
+ version:'1.0.2',state:'REVIEWED_OWNER_ONLY',
  release:'Pages185',sourceCommit:'3f13c97cbfaf0ec5f91d90f0a38a7e706ce76e03',
  sourceTree:'7751966fd95684dfef56e52aad152d858194935c',
  backendIdentity:'7a05b7e79c0f075b8e09534d0d67c348ab3a0bec',
@@ -33,7 +33,14 @@ export const CONTRACT={
  reviewedReads:["ops_is_admin","ops_get_my_worker_profile","ops_list_candidates","ops_get_operations_v3","ops_get_my_work_v3","ops_get_my_worker_profile_v2","ops_get_my_profile_change_requests","ops_get_unit_hour_totals_v1","ops_get_task_prerequisites","ops_get_library_desk_shifts","ops_get_operations_term_dashboard","ops_get_worker_state_history","ops_get_term_access_overview","ops_get_team_calendar","ops_get_manager_work_pool","ops_get_worker_work_pool","ops_get_manager_desk_work_pool","ops_get_worker_desk_work_pool","ops_get_manager_work_pool_v1","ops_get_worker_work_pool_v1","ops_list_presence_changes","ops_get_admin_student_worker_report","ops_assignment_typed_release_status_v2"],
  deniedControls:["ops_assignment_recovery_control_v2","ops_assignment_batch_control_v1","ops_desk_cancel_control_v1"],
  // Strict read-only cannot perform manager recovery initialization. Hold execution until scope is agreed.
- approved:[],catalogReceipt:'SWTB94_CATALOG_SOURCE_REVIEW_54_PINS_26_ACL_33_RELATIONS',
+ catalogReceipt:'SWTB94_54_PINS_26_ACL_33_RELATIONS_SWTB95_47_PINS_CURSOR_SCHEMA',
+ reviewedAt:'2026-11-29T14:33:35.3809Z',
+ discoverApproved:['ops_assignment_recovery_control_v2','ops_assignment_batch_control_v1','ops_desk_cancel_control_v1'],
  managerRoutes:['inbox','tasks','availability','applicants','terms','history'],
  workerRoutes:[['tasks','کارهای من','.ow-worker-tasks'],['presence','زمان حضور','.ow-worker-availability-panel'],['history','سوابق گزارش‌ها','.ow-worker-history-panel'],['account','حساب من','.ow-self-profile']]
 };
+
+export function ownerContract(mode,role){
+ if(!['strict','operational'].includes(mode)||!['manager','worker'].includes(role))throw Error('OWNER_MODE_ROLE_REQUIRED');
+ return {...CONTRACT,state:'ACCEPTED_READ_ONLY',mode,role,approved:[...CONTRACT.reviewedReads]};
+}

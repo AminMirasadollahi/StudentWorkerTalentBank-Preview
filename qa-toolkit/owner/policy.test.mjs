@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CONTRACT} from './contract.mjs';
+import {CONTRACT,ownerContract} from './contract.mjs';
 import {assertReady,classify,validEntry,allowedResponse} from './policy.mjs';
 const ready={...CONTRACT,state:'ACCEPTED_READ_ONLY',approved:['ops_is_admin'],catalogReceipt:'TEST_FIXTURE_NOT_REAL_APPROVAL'};
 const call=(c,path,method='POST',body={},headers={})=>classify(c,{url:c.apiOrigin+path,method,body,headers});
@@ -36,4 +36,19 @@ test('ALL recovery controls including discover blocked; redirects denied',()=>{
  assert.equal(call(ready,path,'POST',{...b,p_request_id:'id'}).allowed,false);
  for(const s of [301,302,303,307,308])assert.equal(allowedResponse(s),false);
  assert.equal(allowedResponse(200),true);assert.equal(allowedResponse(403),true);
+});
+
+test('operational manager only: exact discover, strict and worker deny, no business writes',()=>{
+ const op=ownerContract('operational','manager'),strict=ownerContract('strict','manager'),worker=ownerContract('operational','worker');
+ const good={p_action:'discover',p_epoch:null,p_request_id:null};
+ for(const n of CONTRACT.controls){const path='/rest/v1/rpc/'+n;
+  assert.equal(call(op,path,'POST',good).kind,'discover');
+  for(const c of [strict,worker])assert.equal(call(c,path,'POST',good).allowed,false);
+  for(const bad of [{...good,p_action:'acknowledge'},{...good,p_action:'cancel'},{...good,p_epoch:0},{...good,p_request_id:'x'},{...good,extra:1},{p_action:'discover'},null])assert.equal(call(op,path,'POST',bad).allowed,false);
+  assert.equal(call(op,path,'POST',good,{'content-profile':'swtb_internal'}).allowed,false);
+  assert.equal(call(op,path+'?x=1','POST',good).allowed,false);
+ }
+ assert.equal(call(op,'/rest/v1/rpc/ops_assignment_batch_write_v1','POST',good).allowed,false);
+ assert.equal(call(op,'/rest/v1/rpc/ops_is_admin','POST',{}, {'x-http-method-override':'DELETE'}).allowed,false);
+ assert.throws(()=>ownerContract('full','manager'));
 });

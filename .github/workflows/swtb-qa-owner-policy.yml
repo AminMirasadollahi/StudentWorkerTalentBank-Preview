@@ -1,4 +1,4 @@
-name: SWTB QA owner adapter contract (synthetic only, NO DEPLOY)
+name: SWTB QA owner package (synthetic only, NO DEPLOY)
 on:
   push:
     branches: [review/swtb-qa-owner-capture-20261129]
@@ -7,7 +7,7 @@ permissions:
 jobs:
   policy:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -15,21 +15,44 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Pure negative tests and held production adapter
+      - name: Pure negative tests and explicit owner gate
         shell: bash
         run: |
           set -euo pipefail
           node --test qa-toolkit/owner/policy.test.mjs
           node --check qa-toolkit/owner/run.mjs
           set +e
-          out="$(node qa-toolkit/owner/run.mjs manager 2>&1)"
+          out="$(node qa-toolkit/owner/run.mjs operational manager OWNER_CONFIRMED 2>&1)"
           code=$?
           set -e
           test "$code" = 2
-          test "$out" = 'SWTB_OWNER_CAPTURE_HELD: catalog review required'
-          echo 'SWTB_OWNER_CATALOG_GATE_HELD_PASS'
+          test "$out" = 'SWTB_OWNER_CAPTURE_HELD: explicit Windows owner mode required'
+          echo 'SWTB_OWNER_PLATFORM_GATE_PASS'
       - name: Real Chrome loopback policy test, no production calls
         run: |
           export SWTB_QA_BROWSER_TOOL_DIR="$RUNNER_TEMP/swtb-owner-browser"
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --prefix "$SWTB_QA_BROWSER_TOOL_DIR" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           node --test qa-toolkit/owner/route-guard.test.mjs
+      - name: Prepare exact owner package (no execution)
+        shell: bash
+        run: |
+          mkdir -p owner-package
+          cp qa-toolkit/owner/{contract,policy,route-guard,run}.mjs owner-package/
+          cp qa-toolkit/owner/Run-SWTB-QA.ps1 owner-package/
+          printf '%s\n' '{"private":true,"dependencies":{"playwright":"1.56.1"}}' > owner-package/package.json
+          npm install --prefix owner-package --package-lock-only --ignore-scripts --no-audit --no-fund
+          node --input-type=module -e 'import fs from "node:fs";import crypto from "node:crypto";const dir="owner-package";const files=fs.readdirSync(dir).sort().map(name=>({name,sha256:crypto.createHash("sha256").update(fs.readFileSync(dir+"/"+name)).digest("hex")}));fs.writeFileSync(dir+"/manifest.json",JSON.stringify({commit:process.env.GITHUB_SHA,files},null,2));'
+      - name: Check PowerShell launcher syntax (not execute)
+        shell: pwsh
+        run: |
+          $tokens=$null; $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'owner-package/Run-SWTB-QA.ps1'),[ref]$tokens,[ref]$errors) | Out-Null
+          if($errors.Count -ne 0){throw 'LAUNCHER_PARSE_FAILED'}
+          Write-Host 'SWTB_OWNER_LAUNCHER_PARSE_PASS'
+      - name: Upload reviewed owner package
+        uses: actions/upload-artifact@v4
+        with:
+          name: SWTB-QA-Pages185-Owner-V1
+          path: owner-package/
+          if-no-files-found: error
+          retention-days: 7
