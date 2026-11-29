@@ -104,6 +104,23 @@ try{
  await direct.waitFor({timeout:15000})
  assert.equal(await directTitle.inputValue(),'SWTB62 SYNTHETIC DIRECT')
  assert.equal(await direct.getByLabel('واحد انجام کار',{exact:true}).inputValue(),'research')
+ // Repeated focus/visible notifications without a new leave are not new activations.
+ const measure=async()=>({identity:await page.evaluate(()=>globalThis.__qaOpsApp.counts().identityReads),status:(await calls()).filter(x=>x.route==='ops_assignment_typed_release_status_v2').length,all:(await calls()).length})
+ const stable=await measure()
+ for(let n=0;n<3;n++){
+  await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new Event('focus'))})
+  await page.waitForTimeout(200)
+ }
+ const duplicate=await measure()
+ assert.deepEqual(duplicate,stable,'duplicate activation notifications must not trigger another check or read')
+ assert.equal(await directTitle.inputValue(),'SWTB62 SYNTHETIC DIRECT')
+ // Real leave and return must still perform new online identity and typed checks.
+ await resume()
+ await direct.waitFor({timeout:15000})
+ const fresh=await measure()
+ assert.equal(fresh.identity,stable.identity+1)
+ assert.ok(fresh.status>stable.status)
+ console.log('SWTB64_DUPLICATE_ACTIVATION_COALESCED '+JSON.stringify({stable,duplicate,fresh}))
  // Same-actor auth refresh is not a grant: wait for a new status response.
  const statusBefore=(await calls()).filter(x=>x.route==='ops_assignment_typed_release_status_v2').length
  await page.evaluate(()=>globalThis.__qaDayBatch.refresh())
