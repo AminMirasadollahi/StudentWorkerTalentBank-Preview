@@ -85,7 +85,7 @@ async function mount(f,{editor='batch',scope='work'}={}){
 }
 async function fillBatch(m){
  await m.fill('input[maxlength="160"]','کار مصنوعی آزمایشی')
- await act(async()=>m.node.querySelector('.swtb24-batch-people input').click())
+ await act(async()=>m.node.querySelector('.swtb78-worker-picker .swtb78-picker-list input[type=checkbox]').click())
  await m.click('بررسی تخصیص')
  assert.equal(m.button('ثبت آزمایشی مجموعه').disabled,false)
 }
@@ -137,7 +137,7 @@ test('preview-only old caller still has disabled submit without a port',async()=
   await act(async()=>root.render(h(Batch,{context})))
   const input=el.querySelector('input[maxlength="160"]')
   await act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set.call(input,'کار مصنوعی پیش‌نمایش');input.dispatchEvent(new window.Event('input',{bubbles:true}))})
-  await act(async()=>el.querySelector('.swtb24-batch-people input').click())
+  await act(async()=>el.querySelector('.swtb78-worker-picker .swtb78-picker-list input[type=checkbox]').click())
   await act(async()=>[...el.querySelectorAll('button')].find(x=>x.textContent==='بررسی تخصیص').click())
   assert.equal([...el.querySelectorAll('button')].find(x=>x.textContent==='ثبت نهایی مجموعه (هنوز فعال نیست)').disabled,true)
  }finally{await act(async()=>root.unmount());el.remove()}
