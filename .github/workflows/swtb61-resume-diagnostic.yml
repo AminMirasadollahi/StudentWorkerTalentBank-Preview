@@ -17,6 +17,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
+      - name: Protected release boundary and normal production-shaped build (no deploy)
+        run: node --test tests/releaseBoundary.test.mjs tests/swtb43ProductionBuildContract.test.mjs
       - name: Existing Chrome with isolated synthetic server
         run: |
           google-chrome --version
