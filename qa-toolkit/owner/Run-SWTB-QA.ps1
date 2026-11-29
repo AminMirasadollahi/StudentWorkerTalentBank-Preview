@@ -4,7 +4,7 @@ Set-StrictMode -Version Latest
 if(([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'RUN_AS_STANDARD_USER'}
 Set-Location -LiteralPath $PSScriptRoot
 $manifest=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'manifest.json') -Raw | ConvertFrom-Json
-$required=@('contract.mjs','policy.mjs','route-guard.mjs','run.mjs','Run-SWTB-QA.ps1','package.json','package-lock.json')
+$required=@('contract.mjs','policy.mjs','route-guard.mjs','manager-scenarios.mjs','run.mjs','Run-SWTB-QA.ps1','package.json','package-lock.json')
 if($manifest.files.Count -ne $required.Count){throw 'MANIFEST_COUNT_INVALID'}
 foreach($name in $required){
  $entry=@($manifest.files | Where-Object {$_.name -ceq $name})

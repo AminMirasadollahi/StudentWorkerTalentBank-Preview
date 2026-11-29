@@ -1,6 +1,6 @@
 // Pages185 adapter. Source inventory only: NOT approval that a read-named RPC is harmless.
 export const CONTRACT={
- version:'1.0.3',state:'REVIEWED_OWNER_ONLY',
+ version:'1.0.4',state:'REVIEWED_OWNER_ONLY',
  release:'Pages185',sourceCommit:'3f13c97cbfaf0ec5f91d90f0a38a7e706ce76e03',
  sourceTree:'7751966fd95684dfef56e52aad152d858194935c',
  backendIdentity:'7a05b7e79c0f075b8e09534d0d67c348ab3a0bec',

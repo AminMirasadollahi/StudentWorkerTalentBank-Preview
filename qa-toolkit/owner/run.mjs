@@ -1,6 +1,6 @@
 // Owner-only candidate. No credentials accepted by CLI or stored in evidence.
 import {CONTRACT as BASE,ownerContract,roleEntry} from './contract.mjs';
-import {assertReady} from './policy.mjs';
+import {managerScenarios} from './manager-scenarios.mjs';
 import {installGuard} from './route-guard.mjs';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
@@ -19,7 +19,7 @@ const {chromium}=req('playwright');
 const root=join(process.env.LOCALAPPDATA||process.env.TEMP,'SWTB-QA','run-'+randomUUID());
 const images=join(root,'PRIVATE_IMAGES_DO_NOT_SHARE_UNREDACTED'),share=join(root,'SHARE');
 await mkdir(images,{recursive:true});await mkdir(share,{recursive:true});
-const report={schemaVersion:1,contractVersion:C.version,release:C.release,commit:C.sourceCommit,sourceTree:C.sourceTree,catalogReceipt:C.catalogReceipt,environment:'production-owner-'+mode,mode,roleSelection:roles,observations:[],network:{},blocked:{},pageErrors:0,limitations:['Login/refresh may update Auth metadata; operational discover may initialize internal cursor and take locks; no business writes admitted','Raw images local only; inspect and redact before sharing','Measured timings include interception overhead; no production load test','No claim of whole product acceptance']};
+const report={schemaVersion:2,contractVersion:C.version,release:C.release,commit:C.sourceCommit,sourceTree:C.sourceTree,catalogReceipt:C.catalogReceipt,environment:'production-owner-'+mode,mode,roleSelection:roles,observations:[],authResponses:{},network:{},blocked:{},pageErrors:0,limitations:['Login/refresh may update Auth metadata; operational discover may initialize internal cursor and take locks; no business writes admitted','Raw images local only; inspect and redact before sharing','Measured timings include interception overhead; no production load test','No claim of whole product acceptance']};
 let browser;
 async function capture(page,role,id,start){
  const dims=await page.evaluate(()=>({width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth}));
@@ -39,24 +39,14 @@ async function guardedRole(role){
   const ready=role==='manager'?'#swtb22-manager-route-list':'.ow-worker-tasks, .ow-worker-availability-panel, .ow-worker-history-panel, .ow-self-profile';
   try{await page.locator(ready).first().waitFor({state:'visible',timeout:300000});await page.waitForFunction(()=>document.visibilityState==='visible'&&document.hasFocus(),{},{timeout:30000});}catch{report.observations.push({role,id:'role',status:'BLOCKED',reason:'LOGIN_OR_EXPECTED_ROLE_NOT_READY'});return;}
   if(guard.halted()||page.url()!==site)throw Error('ROLE_ENTRY_HELD');
+  guard.markReady();
   report.observations.push({role,id:'role-ready',status:'PASS',reason:'EXPECTED_WORKSPACE_VISIBLE'});
   async function settle(){let stable=0;for(let i=0;i<60;i++){await page.waitForTimeout(250);if(guard.halted())throw Error('RECOVERY_HELD');stable=guard.pending()===0?stable+1:0;if(stable>=3)return;}throw Error('READS_DID_NOT_SETTLE');}
   async function step(id,fn){try{if(guard.halted())throw Error('RECOVERY_HELD');const start=performance.now();await fn();await settle();await capture(page,role,id,start);}catch{report.observations.push({role,id,status:'INCONCLUSIVE',reason:'EXPECTED_VIEW_NOT_OBSERVED'});}}
   if(role==='manager'){
    await page.locator('#swtb22-manager-route-list').waitFor({timeout:12000});
-   for(const id of C.managerRoutes)await step(id,async()=>{const nav=page.locator('[data-swtb22-route="'+id+'"]');await nav.click({timeout:10000});await page.locator('[data-swtb22-route="'+id+'"][aria-current="page"]').waitFor({timeout:10000});});
-   await step('batch-draft',async()=>{
-    await page.locator('[data-swtb22-route="tasks"]').click();
-    await page.locator('[aria-label="مالک مشترک واگذاری"][data-state="idle"]').waitFor({timeout:15000});
-    await page.getByRole('button',{name:'+ تعریف کار',exact:true}).click({timeout:10000});
-    await page.getByRole('group',{name:'روش تخصیص کار'}).getByRole('button',{name:/واگذاری مجموعه‌ای/}).click();
-    const dialog=page.getByRole('dialog',{name:'واگذاری مجموعه‌ای کارها'});
-    await dialog.waitFor();const batch=dialog.getByRole('region',{name:'پیش‌نمایش واگذاری مجموعه‌ای'});const title=batch.getByLabel('عنوان کار ۱',{exact:true});await title.fill('QA UNSENT — DO NOT SUBMIT');
-    if(await title.inputValue()!=='QA UNSENT — DO NOT SUBMIT')throw Error('DRAFT_NOT_OBSERVED');
-    // No business writes; an unsent form only. No actual worker ID/name logged.
-   });
-   await step('batch-search',async()=>{const dialog=page.getByRole('dialog',{name:'واگذاری مجموعه‌ای کارها'});const picker=dialog.getByRole('group',{name:'انتخاب دانشجوکاران',exact:true});const search=picker.getByRole('searchbox',{name:'جست‌وجوی دانشجوکار'});await search.fill('QA_NO_MATCH_9284');if(await search.inputValue()!=='QA_NO_MATCH_9284')throw Error('SEARCH_NOT_OBSERVED');await search.fill('');});
-   await step('draft-close',async()=>{await page.getByRole('button',{name:'بستن و حفظ پیش‌نویس',exact:true}).click();await page.getByRole('dialog',{name:'واگذاری مجموعه‌ای کارها'}).waitFor({state:'hidden'});});
+   // SWTB100 already accepted six route captures; avoid repeating them.
+   await managerScenarios(page,step);
   }else{
    const nav=page.locator('.ow-b3-sidebar .ow-tabs');
    for(const width of [1440,390]){

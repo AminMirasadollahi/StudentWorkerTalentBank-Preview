@@ -7,7 +7,7 @@ permissions:
 jobs:
   policy:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,11 +33,16 @@ jobs:
           export SWTB_QA_BROWSER_TOOL_DIR="$RUNNER_TEMP/swtb-owner-browser"
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --prefix "$SWTB_QA_BROWSER_TOOL_DIR" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           node --test qa-toolkit/owner/route-guard.test.mjs
+      - name: Focused manager scenarios against existing synthetic OpsApp
+        run: |
+          npm ci --no-audit --no-fund
+          export SWTB23_BROWSER_TOOL_DIR="$RUNNER_TEMP/swtb-owner-browser"
+          node qa-toolkit/owner/manager-scenarios.test.mjs
       - name: Prepare exact owner package (no execution)
         shell: bash
         run: |
           mkdir -p owner-package
-          cp qa-toolkit/owner/{contract,policy,route-guard,run}.mjs owner-package/
+          cp qa-toolkit/owner/{contract,policy,route-guard,manager-scenarios,run}.mjs owner-package/
           cp qa-toolkit/owner/Run-SWTB-QA.ps1 owner-package/
           printf '%s\n' '{"private":true,"dependencies":{"playwright":"1.56.1"}}' > owner-package/package.json
           npm install --prefix owner-package --package-lock-only --ignore-scripts --no-audit --no-fund
@@ -52,7 +57,7 @@ jobs:
       - name: Upload reviewed owner package
         uses: actions/upload-artifact@v4
         with:
-          name: SWTB-QA-Pages185-Owner-V1.0.3
+          name: SWTB-QA-Pages185-Owner-V1.0.4
           path: owner-package/
           if-no-files-found: error
           retention-days: 7

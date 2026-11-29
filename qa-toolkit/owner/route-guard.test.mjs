@@ -17,6 +17,7 @@ test('actual Chrome route adapter: allow explicit read, deny mutation/foreign/re
  const api=await server((req,res)=>{
   res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Headers','content-type');res.setHeader('Access-Control-Allow-Methods','GET,POST,OPTIONS');
   if(req.method==='OPTIONS'){res.writeHead(204);res.end();return;}
+  if(req.url==='/auth/v1/token?grant_type=password'){res.writeHead(400,{'Content-Type':'application/json'});res.end('{}');return;}
   if(req.url==='/rest/v1/rpc/ops_is_admin'){reads++;if(redirectMode){res.writeHead(302,{Location:'/mutate'});res.end();}else{res.setHeader('Content-Type','application/json');res.end('true');}return;}
   if(req.url==='/rest/v1/rpc/ops_assignment_batch_control_v1'){discovers++;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true,epoch:0,active:active?{kind:'batch_direct_v1'}:null}));return;}
   if(req.url==='/mutate')redirected++;else write++;
@@ -38,6 +39,8 @@ test('actual Chrome route adapter: allow explicit read, deny mutation/foreign/re
   const guard=await installGuard(ctx,c,report);
   const page=await ctx.newPage();const initial=await page.goto(roleEntry(c));assert.ok(initial.ok());assert.equal(guard.invalidEntry(),false);assert.equal(page.url(),site.origin+'/app/?page=operations');
   const post=url=>page.evaluate(async u=>{try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});return r.ok;}catch{return false;}},url);
+  assert.equal(await post(api.origin+'/auth/v1/token?grant_type=password'),false);guard.markReady();assert.equal(await post(api.origin+'/auth/v1/token?grant_type=password'),false);
+  assert.deepEqual(report.authResponses,{'manager:before-workspace:password:400':1,'manager:workspace:password:400':1});
   assert.equal(await post(api.origin+'/rest/v1/rpc/ops_is_admin'),true);
   assert.equal(await post(api.origin+'/rest/v1/rpc/ops_assign_task'),false);
   assert.equal(await post(other.origin+'/unexpected'),false);
