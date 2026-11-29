@@ -41,6 +41,7 @@ export default function UnifiedWorkManagerPanel({refreshRevision=0,routeFence=nu
  const [open,setOpen]=useState(false)
  const launchFocus=useRef(false)
  const createFormRef=useRef(null)
+ const opportunityDialogRef=useRef(null)
  const [deskMode,setDeskMode]=useState(false)
  const [deskVisited,setDeskVisited]=useState(false)
  const [notice,setNotice]=useState('')
@@ -95,6 +96,20 @@ export default function UnifiedWorkManagerPanel({refreshRevision=0,routeFence=nu
  },[form,term])
  const hasUnresolved=uncertain||retryReady||['uncertain','retry'].includes(edit.status)
  const disabled=busy||hasUnresolved||blockedByOther||view.status!=='ready'
+ const modalOpen=commonEntry&&open&&!deskMode
+ const closeBlocked=busy||hasUnresolved||lock?.owner===owner
+ const closeComposer=()=>{
+  if(inFlight.current||busy||hasUnresolved||routeFence?.getSnapshot()?.owner===owner)return
+  opportunityDialogRef.current?.close()
+  setOpen(false)
+  onReturnToCreate?.()
+ }
+ useEffect(()=>{
+  if(!modalOpen)return
+  const dialog=opportunityDialogRef.current
+  if(dialog&&!dialog.open){dialog.showModal();dialog.querySelector('h2')?.focus({preventScroll:true})}
+  return()=>{if(dialog?.open)dialog.close()}
+ },[modalOpen])
  useEffect(()=>{
   if(!commonEntry||!createIntent||view.status==='loading')return
   if(createIntent.scope===draftScope&&createIntent.generation===draftScope?.generation()&&!disabled&&!routeFence?.getSnapshot()&&!draftScope?.hasDraft()){
@@ -300,29 +315,7 @@ export default function UnifiedWorkManagerPanel({refreshRevision=0,routeFence=nu
   document.addEventListener('keydown',onKey)
   return()=>document.removeEventListener('keydown',onKey)
  },[inspected?.id,routeFence])
- return <section className="swtb19-unified-work" aria-label="تعریف و انتشار کار">
-  <label className="swtb19-unified-work__kind">
-   <input type="checkbox" checked={deskMode} disabled={busy||hasUnresolved||Boolean(lock)}
-    onChange={e=>{if(routeFence?.getSnapshot())return;const next=e.target.checked;setDeskMode(next);
-     if(next)setDeskVisited(true)}}/>
-   <span>این فعالیت، نوبت حضور با ساعت مشخص در میز کتابخانه است.</span>
-  </label>
-  <div className="swtb19-unified-work__general" hidden={deskMode}>
-  <div className="swtb19-unified-work__toolbar">
-   <div><h3>کارهای قابل انتخاب</h3>
-    <p>عنوان و شرح کار را بنویسید؛ تنظیمات تخصصی فقط در صورت نیاز نمایش داده می‌شوند.</p>
-   </div>
-   <div className="swtb19-unified-work__actions">
-    <button type="button" className="report-btn report-btn--light" disabled={busy}
-     onClick={()=>{
-      if(['uncertain','retry'].includes(edit.status))void verifyDescriptionEdit()
-      else if(hasUnresolved)void verify()
-      else setRevision(n=>n+1)
-     }}>بازخوانی فهرست</button>
-    {(!commonEntry||open)&&<button type="button" className={'report-btn '+(commonEntry?'report-btn--light':'report-btn--primary')}
-     disabled={disabled} onClick={()=>{setOpen(v=>!v);if(commonEntry)onReturnToCreate?.()}}>{open?'بستن فرم':'تعریف کار جدید'}</button>}
-   </div>
-  </div>
+ const composerControls=<>
   {notice&&<div role={hasUnresolved?'alert':'status'}
     className={hasUnresolved?'report-alert report-alert--error':'ops-alert-success'}>
     {notice}
@@ -336,9 +329,10 @@ export default function UnifiedWorkManagerPanel({refreshRevision=0,routeFence=nu
   {view.status==='error'&&<p role="alert">اطلاعات مدیر دریافت نشد؛ ساخت کار تا بازخوانی موفق غیرفعال است.</p>}
   {view.status==='loading'&&<p role="status">در حال دریافت کارها و نیمسال فعال…</p>}
   {retained.retained&&retained.dirty&&!hasUnresolved&&!busy&&view.status==='ready'&&<button type="button" className="report-btn report-btn--light" onClick={()=>{if(window.confirm('پیش‌نویس ثبت‌نشده حذف شود؟'))retained.reset()}}>حذف پیش‌نویس محلی</button>}
-  {open&&view.status==='ready'&&<form ref={createFormRef} className="swtb19-unified-work__form"
+ </>
+ const composerForm=<>  {open&&view.status==='ready'&&<form ref={createFormRef} className="swtb19-unified-work__form"
     onSubmit={e=>{e.preventDefault();void create(true)}}>
-    <h4>تعریف کار جدید</h4>
+    {!modalOpen&&<h4>تعریف کار جدید</h4>}
     <label className="report-field"><span>عنوان کار</span>
      <input required minLength={3} maxLength={160} value={form.title}
       disabled={disabled} onChange={e=>setField('title',e.target.value)}
@@ -454,7 +448,46 @@ export default function UnifiedWorkManagerPanel({refreshRevision=0,routeFence=nu
      <button type="submit" className="report-btn report-btn--primary"
       disabled={disabled||Boolean(preview.error)}>{busy?'در حال ثبت…':'ثبت و انتشار کار'}</button>
     </div>
-   </form>}
+   </form>}</>
+ return <section className="swtb19-unified-work" aria-label="تعریف و انتشار کار">
+  <label className="swtb19-unified-work__kind">
+   <input type="checkbox" checked={deskMode} disabled={busy||hasUnresolved||Boolean(lock)}
+    onChange={e=>{if(routeFence?.getSnapshot())return;const next=e.target.checked;setDeskMode(next);
+     if(next)setDeskVisited(true)}}/>
+   <span>این فعالیت، نوبت حضور با ساعت مشخص در میز کتابخانه است.</span>
+  </label>
+  <div className="swtb19-unified-work__general" hidden={deskMode}>
+  <div className="swtb19-unified-work__toolbar">
+   <div><h3>کارهای قابل انتخاب</h3>
+    <p>عنوان و شرح کار را بنویسید؛ تنظیمات تخصصی فقط در صورت نیاز نمایش داده می‌شوند.</p>
+   </div>
+   <div className="swtb19-unified-work__actions">
+    <button type="button" className="report-btn report-btn--light" disabled={busy}
+     onClick={()=>{
+      if(['uncertain','retry'].includes(edit.status))void verifyDescriptionEdit()
+      else if(hasUnresolved)void verify()
+      else setRevision(n=>n+1)
+     }}>بازخوانی فهرست</button>
+    {!commonEntry&&<button type="button" className={'report-btn '+(commonEntry?'report-btn--light':'report-btn--primary')}
+     disabled={disabled} onClick={()=>{setOpen(v=>!v);if(commonEntry)onReturnToCreate?.()}}>{open?'بستن فرم':'تعریف کار جدید'}</button>}
+   </div>
+  </div>
+  {!modalOpen&&composerControls}
+  {modalOpen?<dialog ref={opportunityDialogRef} className="ow-assignment-dialog swtb79-opportunity-dialog"
+    aria-labelledby="swtb79-opportunity-heading"
+    onCancel={event=>{event.preventDefault();closeComposer()}}>
+    <header className="swtb79-opportunity-heading">
+     <div><h2 id="swtb79-opportunity-heading" tabIndex={-1}>انتشار فرصت کاری</h2>
+      <p className="ow-muted">دانشجوکاران واجد شرایط، کار منتشرشده را انتخاب می‌کنند.</p></div>
+     <button type="button" className="report-btn report-btn--light" disabled={closeBlocked} onClick={closeComposer}>بستن و حفظ پیش‌نویس</button>
+    </header>
+    <div className="swtb79-opportunity-status">
+     {composerControls}
+     {view.status==='error'&&!hasUnresolved&&<button type="button" className="report-btn report-btn--light" disabled={busy} onClick={()=>setRevision(n=>n+1)}>بازخوانی اطلاعات</button>}
+    </div>
+    {composerForm}
+   </dialog>:composerForm}
+
   {view.status==='ready'&&<div className={'swtb19-unified-work__directory'+(inspected?' is-inspecting':'')}>
    <div className="swtb19-unified-work__list">
    <h4>کارهای تعریف‌شده ({nf.format(offers.length)})</h4>
