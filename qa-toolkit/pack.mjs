@@ -1,0 +1,27 @@
+// Version-specific registry; no production or hosted runner dispatch.
+export const PACK = Object.freeze({
+ version:'1.0.0', contractVersion:1,
+ sourceTree:'7751966fd95684dfef56e52aad152d858194935c',
+ applicationRelease:'Pages185',
+ capabilities:{
+ 'manager.work':['manager','resume','receipt','typed'],
+ 'manager.presence':['manager','resume'],
+ 'manager.terms':['terms','manager'],
+ 'worker.work':['mobile','workerVisual'],
+ 'worker.presence':['mobile','workerVisual'],
+ 'worker.history-account':['mobile','workerVisual'],
+ 'shared.identity-recovery':['resume','trace','receipt','typed','workerVisual'],
+ 'shared.credit-policy':['terms','mobile','typed']
+ },
+ jobs:[
+ {id:'manager',file:'tests/browser/run-swtb22-manager-smoke.mjs',tags:['visual','interaction'],evidence:'test-results/swtb22-manager-synthetic',png:true},
+ {id:'terms',file:'tests/browser/run-manager-term-smoke.mjs',tags:['visual','interaction','functional'],evidence:'test-results/swtb20-manager-dialogs',png:true},
+ {id:'mobile',file:'tests/browser/run-swtb24-worker-mobile-smoke.mjs',tags:['visual','interaction','functional'],marker:'PASS R3_STRICT_V3_NO_DOWNGRADE'},
+ {id:'workerVisual',file:'tests/browser/run-swtb65-worker-visual.mjs',tags:['visual','interaction','security'],evidence:'test-results/swtb65-worker-visual',png:true,marker:'SWTB65_WORKER_VISUAL_FREEZE_AND_11_CAPTURES_PASS 11'},
+ {id:'resume',file:'tests/browser/run-swtb61-resume-diagnostic.mjs',tags:['visual','interaction','security'],evidence:'test-results/swtb61-resume-diagnostic',png:true,marker:'SWTB62_SAME_PRINCIPAL_DRAFT_RESTORED_DENIAL_UNMOUNTS_NO_WRITES'},
+ {id:'trace',file:'tests/browser/run-swtb74-resume-trace.mjs',tags:['interaction','performance'],evidence:'test-results/swtb74-resume-trace',marker:'SWTB75_SINGLE_SCOPED_READ_9_SAMPLES_NO_WRITES_PASS'},
+ {id:'receipt',file:'tests/browser/run-swtb66-resume-receipt.mjs',tags:['functional','security','interaction'],evidence:'test-results/swtb66-resume-receipt',marker:'PASS SWTB66_BATCH_DESK_UNKNOWN_RESUME_NO_DUPLICATE_NO_NETWORK'},
+ {id:'typed',file:'tests/browser/run-swtb32-typed-release-opsapp.mjs',tags:['functional','security'],evidence:'test-results/swtb32-typed-release-synthetic',marker:'PASS SWTB32_NORMAL_BUILD_TYPED_RELEASE_HELD_ADMITTED_BATCH_DESK_RECOVERY_NO_NETWORK'}
+ ],
+ securityTests:['tests/releaseBoundary.test.mjs','tests/swtb43ProductionBuildContract.test.mjs','tests/operationsResumeActivation.test.mjs','tests/swtb24R5DraftGuard.test.mjs','tests/swtb32TypedAssignmentReleaseAdmission.test.mjs','tests/swtb32TypedReleaseOwner.test.mjs','tests/swtb32TypedReleaseTransport.test.mjs']
+});
