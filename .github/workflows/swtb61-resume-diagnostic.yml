@@ -26,6 +26,8 @@ jobs:
           node --test tests/operationsResumeActivation.test.mjs tests/swtb24R5DraftGuard.test.mjs tests/swtb27DayBatchWorkspaceRead.test.mjs tests/swtb32TypedAssignmentReleaseAdmission.test.mjs tests/swtb32TypedReleaseOwner.test.mjs tests/swtb32TypedReleaseTransport.test.mjs
           node tests/browser/run-swtb61-resume-diagnostic.mjs
           node tests/browser/run-swtb32-typed-release-opsapp.mjs
+          VITE_SWTB23_WORKER_POLICY_RELEASE=true node tests/browser/run-swtb24-worker-mobile-smoke.mjs
+          VITE_SWTB23_WORKER_POLICY_RELEASE=true node tests/browser/run-swtb65-worker-visual.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -33,4 +35,5 @@ jobs:
           path: |
             test-results/swtb61-resume-diagnostic
             test-results/swtb32-typed-release-synthetic
+            test-results/swtb65-worker-visual
           retention-days: 7
