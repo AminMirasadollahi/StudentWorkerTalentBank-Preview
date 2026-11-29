@@ -23,7 +23,7 @@ try{
  for(const a of assets.filter(a=>a.endsWith('.js'))){const s=await readFile(join(root,'assets',a),'utf8');assert.doesNotMatch(s,/SWTB28_STAGING_REVIEW_BLOCKED/);if(s.includes('TYPED_RELEASE_ADMISSION_BLOCKED'))found=true}
  assert.equal(found,true,'RELEASE_ENTRY_NOT_BUILT')
  server=await preview({configFile,mode:'production',base:'/',build:{outDir:root},preview:{host:'127.0.0.1',port:4189,strictPort:true}})
- browser=await chromium.launch({headless:true,channel:'chrome',args:['--no-sandbox','--disable-background-networking']})
+ browser=await chromium.launch({headless:process.env.SWTB65_HEADED!=='1',channel:'chrome',args:['--no-sandbox','--disable-background-networking']})
  context=await browser.newContext({viewport:{width:1440,height:900},locale:'fa-IR',serviceWorkers:'block'})
  await context.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:4189'?r.continue():(blocked++,r.abort('blockedbyclient')))
  page=await context.newPage();page.on('pageerror',e=>errors.push(e.message))
@@ -148,7 +148,7 @@ try{
  try{
   await other.goto('about:blank')
   await other.bringToFront()
-  await page.waitForFunction(()=>document.visibilityState==='hidden'||!document.hasFocus(),{},{timeout:5000})
+  await page.waitForFunction(()=>document.visibilityState==='hidden'||!document.hasFocus(),{},{timeout:10000})
   await page.bringToFront()
   await page.waitForFunction(n=>document.hasFocus()&&document.visibilityState==='visible'&&globalThis.__qaOpsApp.counts().identityReads>n,previous.identity,{timeout:15000})
   await state('idle')

@@ -24,10 +24,23 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --prefix "$SWTB23_BROWSER_TOOL_DIR" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           node --check tests/browser/run-swtb61-resume-diagnostic.mjs
           node --test tests/operationsResumeActivation.test.mjs tests/swtb24R5DraftGuard.test.mjs tests/swtb27DayBatchWorkspaceRead.test.mjs tests/swtb32TypedAssignmentReleaseAdmission.test.mjs tests/swtb32TypedReleaseOwner.test.mjs tests/swtb32TypedReleaseTransport.test.mjs
-          node tests/browser/run-swtb61-resume-diagnostic.mjs
           node tests/browser/run-swtb32-typed-release-opsapp.mjs
-          VITE_SWTB23_WORKER_POLICY_RELEASE=true node tests/browser/run-swtb24-worker-mobile-smoke.mjs
-          VITE_SWTB23_WORKER_POLICY_RELEASE=true node tests/browser/run-swtb65-worker-visual.mjs
+      - name: Manager real tab activation in virtual display
+        if: ${{ !cancelled() }}
+        env:
+          SWTB65_HEADED: '1'
+        run: |
+          export SWTB23_BROWSER_TOOL_DIR="$RUNNER_TEMP/swtb61-browser"
+          command -v xvfb-run
+          xvfb-run -a node tests/browser/run-swtb61-resume-diagnostic.mjs
+      - name: Worker strict V3 mobile and visual smoke
+        if: ${{ !cancelled() }}
+        env:
+          VITE_SWTB23_WORKER_POLICY_RELEASE: 'true'
+        run: |
+          export SWTB23_BROWSER_TOOL_DIR="$RUNNER_TEMP/swtb61-browser"
+          node tests/browser/run-swtb24-worker-mobile-smoke.mjs
+          node tests/browser/run-swtb65-worker-visual.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
