@@ -8,6 +8,7 @@ import {LIBRARY_DESK_TEMPLATE,canDraftLibraryDeskGroup} from '../lib/libraryDesk
 import {deskInterval,minuteClock,projectDeskCoverage,visibleDeskShifts} from '../lib/libraryDeskShifts.mjs'
 import {canonicalAssignmentPrerequisites} from '../lib/assignmentPrerequisites.mjs'
 import {managerIdentityLabel} from '../lib/managerIdentityLabel.mjs'
+import AssignmentWorkerPicker from './AssignmentWorkerPicker.jsx'
 
 const fa=new Intl.NumberFormat('fa-IR')
 const clockFa=minute=>minuteClock(minute).replace(/[0-9]/g,digit=>'۰۱۲۳۴۵۶۷۸۹'[Number(digit)])
@@ -38,7 +39,6 @@ export default function TaskAssignmentEditor({workers=[],data={},defaultDate,def
  const {workerIds,prerequisiteIds,date,title,instructions,estimate,taskUnit,libraryTemplateSelected,deskStart,deskEnd,reason}=draft.value
  const field=name=>next=>draft.change(previous=>({...previous,[name]:typeof next==='function'?next(previous[name]):next}))
  const [setWorkerIds,setPrerequisiteIds,setDate,setTitle,setInstructions,setEstimate,setTaskUnit,setLibraryTemplateSelected,setDeskStart,setDeskEnd,setReason]=['workerIds','prerequisiteIds','date','title','instructions','estimate','taskUnit','libraryTemplateSelected','deskStart','deskEnd','reason'].map(field)
- const [filter,setFilter]=useState('')
  const [prerequisiteSearch,setPrerequisiteSearch]=useState('')
  const prerequisiteTasks=useMemo(()=>{
   const byId=new Map()
@@ -241,8 +241,6 @@ export default function TaskAssignmentEditor({workers=[],data={},defaultDate,def
    setDeskRevision(v=>v+1)
   }finally{cancelLock.current=false;setCancelBusy(false)}
  }
- const options=workers.filter(w=>w.state==='active'&&
-  managerIdentityLabel(w.name,w.id).toLocaleLowerCase('fa-IR').includes(filter.toLocaleLowerCase('fa-IR')))
  return <form className="ow-assignment-form" onSubmit={submit}>
   <Fields {...fieldProps}>
   {taskUnit==='library'&&<div className="ow-library-template-panel" aria-label="قالب خدمات جاری کتابخانه">
@@ -261,22 +259,9 @@ export default function TaskAssignmentEditor({workers=[],data={},defaultDate,def
   </div>}
   <div className="ow-assignment-fields">
     <div className="report-field ow-multi-picker">
-      <span>دانشجوکارها · {fa.format(selected.length)} نفر انتخاب‌شده</span>
-      <details>
-        <summary>{selected.length?selected.map(w=>managerIdentityLabel(w.name,w.id)).slice(0,2).join('، ')+
-          (selected.length>2?` و ${fa.format(selected.length-2)} نفر دیگر`:''):'انتخاب یک یا چند نفر'}</summary>
-        <div className="ow-worker-options">
-          <input type="search" value={filter} onChange={e=>setFilter(e.target.value)}
-            aria-label="جست‌وجوی دانشجوکار" placeholder="جست‌وجوی نام"/>
-          <div className="ow-worker-option-list">
-            {options.map(w=><label key={w.id}>
-              <input type="checkbox" checked={workerIds.includes(w.id)} onChange={()=>toggle(w.id)}/>
-              <span>{managerIdentityLabel(w.name,w.id)}</span>
-            </label>)}
-            {!options.length&&<span>دانشجوکار فعالی یافت نشد.</span>}
-          </div>
-        </div>
-      </details>
+      <span>دانشجوکارها</span>
+      <AssignmentWorkerPicker workers={workers} selectedIds={workerIds} onToggle={toggle}
+        disabled={busy||committed||receiptBlocked||cancelBusy} collapsible/>
     </div>
     <label className="report-field"><span>واحد انجام این کار (الزامی)</span>
       <select required aria-label="واحد انجام کار" value={taskUnit}

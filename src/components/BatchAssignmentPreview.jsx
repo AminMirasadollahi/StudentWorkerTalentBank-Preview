@@ -6,6 +6,7 @@ import {previewBatchAssignment} from '../lib/batchAssignmentPreview.mjs'
 import {useManagerRetainedState} from '../lib/managerDraftGuard.mjs'
 import './batch-assignment-preview.css'
 import {managerIdentityLabel} from '../lib/managerIdentityLabel.mjs'
+import AssignmentWorkerPicker from './AssignmentWorkerPicker.jsx'
 const labels={library:'کتابخانه',research:'پژوهش',public_relations:'روابط عمومی'}
 const fa=x=>Number(x).toLocaleString('fa-IR')
 const day=x=>new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(x+'T12:00:00Z'))
@@ -55,7 +56,7 @@ export default function BatchAssignmentPreview({context,reviewPort=null}){
     </div>
     <label className="report-field"><span>شرح کار و نتیجه مورد انتظار</span><textarea rows={2} maxLength={3000} value={r.instructions} onChange={e=>field(r.id,'instructions',e.target.value)}/></label>
     <label className="report-field"><span>نوع تخصیص</span><select value={r.mode} onChange={e=>field(r.id,'mode',e.target.value)}><option value="independent">وظایف مستقل برای افراد منتخب</option><option value="collaborative">کار گروهی با گزارش فردی</option></select></label>
-    {draft.rows.length===1&&<fieldset><legend>مسئولان کار</legend><div className="swtb24-batch-people">{workers.map(w=><label key={w.id}><input type="checkbox" checked={r.workerIds.includes(w.id)} onChange={()=>toggle(r.id,w.id)}/>{managerIdentityLabel(w.name,w.id)}</label>)}</div></fieldset>}
+    {draft.rows.length===1&&<fieldset><legend>مسئولان کار</legend><AssignmentWorkerPicker workers={workers} selectedIds={r.workerIds} onToggle={id=>toggle(r.id,id)} disabled={locked}/></fieldset>}
     <details><summary>تنظیمات اختصاصی و پیش‌نیازها</summary>
      <label className="report-field"><span>واحد اختصاصی</span>{units(r.unit,v=>field(r.id,'unit',v),true)}</label>
      <label><input type="checkbox" checked={r.date!==null} onChange={e=>field(r.id,'date',e.target.checked?draft.defaults.date:null)}/>روز اختصاصی</label>

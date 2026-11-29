@@ -28,7 +28,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           export SWTB23_BROWSER_TOOL_DIR="$RUNNER_TEMP/swtb74-browser"
-          node --test tests/operationsResumeActivation.test.mjs tests/swtb24R5DraftGuard.test.mjs tests/swtb27DayBatchWorkspaceRead.test.mjs tests/swtb32TypedAssignmentReleaseAdmission.test.mjs tests/swtb32TypedReleaseOwner.test.mjs tests/swtb32TypedReleaseTransport.test.mjs
+          node --test tests/swtb78AssignmentWorkerSearch.test.mjs tests/operationsResumeActivation.test.mjs tests/swtb24R5DraftGuard.test.mjs tests/swtb27DayBatchWorkspaceRead.test.mjs tests/swtb32TypedAssignmentReleaseAdmission.test.mjs tests/swtb32TypedReleaseOwner.test.mjs tests/swtb32TypedReleaseTransport.test.mjs
           node tests/browser/run-swtb66-resume-receipt.mjs
           node tests/browser/run-swtb61-resume-diagnostic.mjs
       - uses: actions/upload-artifact@v4
