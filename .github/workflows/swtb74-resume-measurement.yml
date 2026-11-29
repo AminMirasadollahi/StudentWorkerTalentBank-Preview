@@ -1,0 +1,32 @@
+name: SWTB74 resume measurement (NO DEPLOY)
+on:
+  push:
+    branches: [review/swtb74-resume-measurement-20261129]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    if: github.repository == 'AminMirasadollahi/StudentWorkerTalentBank-Preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Synthetic Chrome measurement
+        run: |
+          google-chrome --version
+          export SWTB23_BROWSER_TOOL_DIR="$RUNNER_TEMP/swtb74-browser"
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --prefix "$SWTB23_BROWSER_TOOL_DIR" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          node --check tests/browser/run-swtb74-resume-trace.mjs
+          node tests/browser/run-swtb74-resume-trace.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: swtb74-synthetic-resume-baseline
+          path: test-results/swtb74-resume-trace
+          retention-days: 7
