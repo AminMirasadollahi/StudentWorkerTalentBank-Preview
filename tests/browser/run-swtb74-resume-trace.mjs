@@ -89,13 +89,32 @@ try{
    const entry={latency,sample,identityDelta:await page.evaluate(()=>globalThis.__qaOpsApp.counts().identityReads)-n,visibleMs:Math.round(probe.visibleMs),readyMs:Math.round(probe.readyMs),heldObserved:probe.held,byRoute,trace:probe.trace}
    assert.equal(entry.identityDelta,1)
    assert.ok(entry.readyMs>=entry.visibleMs)
+   assert.equal(byRoute.ops_get_operations_v3,1,'one fresh protected work read per activation')
+   assert.equal(byRoute.ops_get_operations_term_dashboard,1)
+   assert.equal(byRoute.ops_assignment_batch_control_v1,2,'retain both discovery proofs')
+   assert.equal(byRoute.ops_assignment_typed_release_status_v2,6,'retain all scoped admission checks')
    results.push(entry)
    console.log('SWTB74_SAMPLE '+JSON.stringify({...entry,trace:undefined}))
   }
  }
+ // Manual refresh must remain independent of the owner resume revision.
+ await button('بستن و حفظ پیش‌نویس').click()
+ await dialog.waitFor({state:'hidden'})
+ await page.evaluate(()=>globalThis.__qaResumeTrace.start(40))
+ const manualBefore=(await calls()).length
+ await button('به‌روزرسانی').click()
+ await page.waitForFunction(n=>globalThis.__qaTypedRelease.calls().slice(n).some(x=>x.route==='ops_get_operations_v3'),manualBefore,{timeout:15000})
+ await state('idle')
+ await page.waitForTimeout(500)
+ const manual=(await calls()).slice(manualBefore)
+ assert.equal(manual.filter(x=>x.route==='ops_get_operations_v3').length,1)
+ assert.equal(manual.filter(x=>x.route==='ops_get_operations_term_dashboard').length,1)
+ assert.equal(manual.filter(x=>x.route==='ops_assignment_batch_control_v1').length,2)
+ assert.equal(manual.filter(x=>x.route==='ops_assignment_typed_release_status_v2').length,5)
+ console.log('SWTB75_MANUAL_REFRESH_RETAINED '+JSON.stringify(manual.map(x=>x.route)))
  const c=await counts()
  assert.equal(c.reserves,0);assert.equal(c.commits,0);assert.equal(c.acks,0);assert.equal(c.legacyFallback,0);assert.equal(blocked,0);assert.deepEqual(errors,[])
  await writeFile(resolve(out,'baseline.json'),JSON.stringify({mode:'synthetic controlled focus; injected delay per fake RPC/getUser/parent identity; no real network',results},null,2))
- console.log('SWTB74_RESUME_BASELINE_9_SAMPLES_NO_WRITES_PASS')
+ console.log('SWTB75_SINGLE_SCOPED_READ_9_SAMPLES_NO_WRITES_PASS')
 }catch(e){console.error('SWTB74_BASELINE_FAILED',JSON.stringify({errors,blocked}));throw e}
 finally{await context?.close().catch(()=>{});await browser?.close().catch(()=>{});await new Promise(r=>server?.httpServer?server.httpServer.close(r):r());await rm(root,{recursive:true,force:true})}

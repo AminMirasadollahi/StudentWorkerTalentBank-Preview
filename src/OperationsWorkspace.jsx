@@ -1159,7 +1159,7 @@ function ManagerWorkerProfile({data,selectedId,onChange,onDone,focusedReview=fal
     </div>
   </section>
 }
-export function AdminOperations({ navigation, setNavigation, refreshRevision = 0,
+export function AdminOperations({ navigation, setNavigation, refreshRevision = 0, workReadRevision = refreshRevision,
   hideSectionTabs = false, loadOriginalCandidates, assignmentReceiptPort=null, workPoolRouteFence=null }) {
   const draftScope=useManagerDraftScope()
   const [data,setData]=useState({workers:[],tasks:[],weekly_slots:[],exceptions:[],time_entries:[]})
@@ -1306,7 +1306,11 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
       return false
     }finally{if(sequence===readSequence.current)setLoading(false)}
   }
-  useEffect(()=>{void refresh();return ()=>{if(assignmentReceiptPort)readSequence.current++}},[refreshRevision,assignmentReceiptPort?.committedRevision,assignmentReceiptPort?.workspaceReadRevision])
+  // The typed host supplies a fresh scoped revision after successful admission.
+  // Do not also reload this same protected snapshot for the parent resume
+  // revision. Explicit manual refresh, commit and host scope refresh still run.
+  // Independent subpanels continue to receive refreshRevision below.
+  useEffect(()=>{void refresh();return ()=>{if(assignmentReceiptPort)readSequence.current++}},[workReadRevision,assignmentReceiptPort?.committedRevision,assignmentReceiptPort?.workspaceReadRevision])
 
   const workers=data.workers||[]
   const active=workers.filter(w=>w.state==='active')
