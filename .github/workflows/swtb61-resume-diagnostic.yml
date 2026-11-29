@@ -25,7 +25,7 @@ jobs:
           node --check tests/browser/run-swtb61-resume-diagnostic.mjs
           node --test tests/operationsResumeActivation.test.mjs tests/swtb24R5DraftGuard.test.mjs tests/swtb27DayBatchWorkspaceRead.test.mjs tests/swtb32TypedAssignmentReleaseAdmission.test.mjs tests/swtb32TypedReleaseOwner.test.mjs tests/swtb32TypedReleaseTransport.test.mjs
           node tests/browser/run-swtb32-typed-release-opsapp.mjs
-      - name: Manager real tab activation in virtual display
+      - name: Manager controlled resume and optional native tab observation
         if: ${{ !cancelled() }}
         env:
           SWTB65_HEADED: '1'
