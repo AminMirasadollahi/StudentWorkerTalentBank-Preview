@@ -13,7 +13,7 @@ const ref='pmwxryavkrjcdobwkryw'
 const fake='sb_publishable_swtb43_build_only'
 const pins=Object.freeze({
   ".env.production": "15eace438f52abaa4e75ae200f6ca8d0d933a3bc",
-  ".github/workflows/pages.yml": "a902fcd7e3a421a2a760704b16300cbe3e46730f",
+  ".github/workflows/pages.yml": "974929c4115211ebe26e43fce90415b0e16a0a29",
   "index.html": "1aa11a1c46ebaea4748daf91ff3a4e39fd07637f",
   "package-lock.json": "ea49758d2445dcc6925dbf4febc5bc0844c50b95",
   "package.json": "af72ba27c31ed7d3c8d01f4036937331af6f0c3c",

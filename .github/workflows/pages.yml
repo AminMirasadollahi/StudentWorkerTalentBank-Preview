@@ -1,6 +1,7 @@
-# SWTB22 proposed coordinated Pages publication. No automatic push deployment.
-# Do not merge or dispatch until the approved release procedure is ready.
-name: Publish approved SWTB22 release to GitHub Pages
+# SWTB49: owner-authorized review-branch workflow preparation only.
+# Manual main-only deployment; no merge, variables or dispatch authorized by this change.
+# Never merge or dispatch without coordinated Production release authorization.
+name: Publish approved SWTB43 typed release to GitHub Pages
 
 on:
   workflow_dispatch:
@@ -11,6 +12,11 @@ on:
         type: string
       backend_cutover_verified:
         description: Operator confirms approved R2/R3 policy and atomic assignment backend gates (legacy Auth unchanged)
+        required: true
+        type: boolean
+        default: false
+      typed_cutover_verified:
+        description: Operator confirms exact typed catalog, drain and coordinated release gate
         required: true
         type: boolean
         default: false
@@ -36,19 +42,30 @@ jobs:
           EXPECTED_SHA: ${{ inputs.expected_commit }}
           APPROVED_SHA: ${{ vars.SWTB22_RELEASE_APPROVED_SHA }}
           CUTOVER_CONFIRMED: ${{ inputs.backend_cutover_verified }}
+          TYPED_CONFIRMED: ${{ inputs.typed_cutover_verified }}
+          ACCEPTED_RELEASE: ${{ vars.SWTB43_TYPED_RELEASE_ID }}
         run: |
           set -euo pipefail
           [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$EXPECTED_SHA" == "$GITHUB_SHA" && "$APPROVED_SHA" == "$GITHUB_SHA" ]]
-          [[ "$CUTOVER_CONFIRMED" == true ]]
+          [[ "$CUTOVER_CONFIRMED" == true && "$TYPED_CONFIRMED" == true ]]
+          [[ "$ACCEPTED_RELEASE" == "7a05b7e79c0f075b8e09534d0d67c348ab3a0bec" ]]
       - name: Checkout exact authorized source
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Verify checkout
-        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD:src)" = "c597680e43ef88a72d59cf9ecb999c94c00a8df7"
+          test "$(git rev-parse HEAD:index.html)" = "1aa11a1c46ebaea4748daf91ff3a4e39fd07637f"
+          test "$(git rev-parse HEAD:package.json)" = "af72ba27c31ed7d3c8d01f4036937331af6f0c3c"
+          test "$(git rev-parse HEAD:package-lock.json)" = "ea49758d2445dcc6925dbf4febc5bc0844c50b95"
+          test "$(git rev-parse HEAD:vite.config.js)" = "2553885f37533661066f19abfceb0fa5e81ab132"
+          test "$(git rev-parse HEAD:.env.production)" = "15eace438f52abaa4e75ae200f6ca8d0d933a3bc"
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -68,14 +85,24 @@ jobs:
           VITE_SWTB22_RECOVERY_RELEASE_PROJECT_REF: pmwxryavkrjcdobwkryw
           VITE_SUPABASE_URL: https://pmwxryavkrjcdobwkryw.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SWTB22_PRODUCTION_PUBLISHABLE_KEY }}
-          # Preserve the already released manager layout from .env.production.
+          VITE_SWTB28_STAGING_REVIEW_UI: 'false'
+          VITE_SWTB24_R5_MANAGER_IA_UI: 'true'
+          VITE_SWTB32_TYPED_ASSIGNMENT_RELEASE: 'true'
+          VITE_SWTB32_TYPED_RELEASE_PROJECT_REF: pmwxryavkrjcdobwkryw
+          VITE_SWTB32_TYPED_RELEASE_ID: 7a05b7e79c0f075b8e09534d0d67c348ab3a0bec
+          # Preserve the already released manager layout, presence, term and invites.
         run: |
           set -euo pipefail
           [[ "$VITE_SUPABASE_PUBLISHABLE_KEY" =~ ^sb_publishable_[A-Za-z0-9_-]+$ ]]
           node --input-type=module -e 'import {loadEnv} from "vite"; const e=loadEnv("production",process.cwd(),"VITE_"); for(const k of ["VITE_SWTB22_MANAGER_SHELL_UI","VITE_SWTB22_WORK_POOL_FOCUS_UI","VITE_SWTB22_TASKS_FOCUS_UI","VITE_SWTB22_PRESENCE_FOCUS_UI","VITE_SWTB22_REVIEW_FOCUS_UI","VITE_SWTB22_HISTORY_FOCUS_UI","VITE_SWTB22_TERM_FOCUS_UI"]){if(e[k]!=="true")throw Error("SWTB22_RELEASED_UI_DISABLED:"+k)}; console.log("SWTB22_RELEASED_UI_FLAGS_PASS")'
           node --input-type=module -e 'import {resolveRecoveryReviewConfig} from "./src/lib/recoveryReviewLifecycle.mjs"; const c=resolveRecoveryReviewConfig(process.env); if(c.mode!=="release"||c.version!==3)throw Error("SWTB24_STRICT_RELEASE_CONFIG_BLOCKED"); console.log("SWTB24_STRICT_RELEASE_CONFIG_PASS")'
+          node --input-type=module -e 'import {loadEnv} from "vite"; import {resolveTypedAssignmentReleaseConfig} from "./src/lib/typedAssignmentReleaseAdmission.mjs"; const e={...loadEnv("production",process.cwd(),"VITE_"),PROD:true,DEV:false}; const c=resolveTypedAssignmentReleaseConfig(e); if(c.mode!=="release"||c.releaseId!=="7a05b7e79c0f075b8e09534d0d67c348ab3a0bec"||c.projectRef!=="pmwxryavkrjcdobwkryw")throw Error("SWTB43_TYPED_CONFIG_BLOCKED"); for(const k of ["VITE_OPS_EMAIL_INVITES_AVAILABLE","VITE_SWTB17_MANAGER_V3_IDENTITY_FALLBACK","VITE_SWTB18_PRESENCE_APPROVAL_UI","VITE_SWTB19_UNIFIED_WORK_UI"])if(e[k]!=="true")throw Error("SWTB43_EXISTING_FLAG_DISABLED:"+k); for(const k of ["VITE_SWTB21_WORK_POOL_UI","VITE_SWTB21_TERM_MEMBERSHIP_UI"])if(e[k]==="false")throw Error("SWTB43_EXISTING_FLAG_DISABLED:"+k); console.log("SWTB43_TYPED_RELEASE_CONFIG_PASS")'
           npm run build
           test -f dist/index.html
+          grep -q '/StudentWorkerTalentBank-Preview/assets/' dist/index.html
+          if grep -R -F -q 'https://zfwiurpbwoplidavnnyh.supabase.co' dist; then exit 1; fi
+          grep -R -F -q 'TYPED_RELEASE_ADMISSION_BLOCKED' dist/assets
+          grep -R -F -q '7a05b7e79c0f075b8e09534d0d67c348ab3a0bec' dist/assets
       - name: Record exact built output and resolved lockfile fingerprint
         run: |
           set -euo pipefail
@@ -85,7 +112,8 @@ jobs:
           {
             echo "### SWTB22 release build receipt"
             echo "Source commit: $GITHUB_SHA"
-            echo "Worker policy contract: strict V3 (atomic assignment and worker read); legacy Auth unchanged"
+            echo "Accepted application release: 7a05b7e79c0f075b8e09534d0d67c348ab3a0bec"
+            echo "Worker policy contract: strict V3; typed day V2; legacy Auth unchanged"
             echo "Resolved lockfile SHA256: $LOCK_SHA"
             echo "Output file manifest SHA256: $DIST_SHA"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -95,7 +123,7 @@ jobs:
           path: ./dist
 
   deploy:
-    if: github.ref == 'refs/heads/main' && inputs.backend_cutover_verified == true && vars.SWTB22_RELEASE_APPROVED_SHA == github.sha
+    if: github.ref == 'refs/heads/main' && inputs.backend_cutover_verified == true && inputs.typed_cutover_verified == true && vars.SWTB22_RELEASE_APPROVED_SHA == github.sha && vars.SWTB43_TYPED_RELEASE_ID == '7a05b7e79c0f075b8e09534d0d67c348ab3a0bec'
     needs: build
     environment:
       name: github-pages
