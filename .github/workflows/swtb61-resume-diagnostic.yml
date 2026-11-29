@@ -23,10 +23,14 @@ jobs:
           export SWTB23_BROWSER_TOOL_DIR="$RUNNER_TEMP/swtb61-browser"
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --prefix "$SWTB23_BROWSER_TOOL_DIR" --ignore-scripts --no-audit --no-fund playwright@1.56.1
           node --check tests/browser/run-swtb61-resume-diagnostic.mjs
+          node --test tests/operationsResumeActivation.test.mjs tests/swtb24R5DraftGuard.test.mjs tests/swtb27DayBatchWorkspaceRead.test.mjs tests/swtb32TypedAssignmentReleaseAdmission.test.mjs tests/swtb32TypedReleaseOwner.test.mjs tests/swtb32TypedReleaseTransport.test.mjs
           node tests/browser/run-swtb61-resume-diagnostic.mjs
+          node tests/browser/run-swtb32-typed-release-opsapp.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: swtb61-synthetic-only
-          path: test-results/swtb61-resume-diagnostic
+          path: |
+            test-results/swtb61-resume-diagnostic
+            test-results/swtb32-typed-release-synthetic
           retention-days: 7

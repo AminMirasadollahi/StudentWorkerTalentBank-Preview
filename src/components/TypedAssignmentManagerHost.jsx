@@ -68,10 +68,10 @@ export default function TypedAssignmentManagerHost({fixture,ownerFactory,portMod
    subscription=fixture.auth.onAuthStateChange((event,session)=>{
     if(event==='INITIAL_SESSION'||!active(i))return
     clear();i.revision++;i.data=null;i.readGate.invalidate();i.verified=false
-    // Auth events are not a mere window-resume: discard retained UI on any such boundary.
-    i.retainView=false;i.drafts.clearRetained()
+    // The owner rejects changed actor, missing identity, logout and password recovery.
+    // A same-actor token refresh still suspends all authority until fresh verification.
     const retry=owner.authChanged(event,session)
-    if(!retry)i.terminal=true
+    if(!retry){i.terminal=true;i.retainView=false;i.drafts.clearRetained()}
     redraw(i);if(retry)schedule()
    }).data.subscription
    window.addEventListener('blur',suspend);window.addEventListener('focus',resume);document.addEventListener('visibilitychange',visibility)
