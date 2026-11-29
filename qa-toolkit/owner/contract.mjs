@@ -1,6 +1,6 @@
 // Pages185 adapter. Source inventory only: NOT approval that a read-named RPC is harmless.
 export const CONTRACT={
- version:'1.0.2',state:'REVIEWED_OWNER_ONLY',
+ version:'1.0.3',state:'REVIEWED_OWNER_ONLY',
  release:'Pages185',sourceCommit:'3f13c97cbfaf0ec5f91d90f0a38a7e706ce76e03',
  sourceTree:'7751966fd95684dfef56e52aad152d858194935c',
  backendIdentity:'7a05b7e79c0f075b8e09534d0d67c348ab3a0bec',
@@ -36,6 +36,7 @@ export const CONTRACT={
  catalogReceipt:'SWTB94_54_PINS_26_ACL_33_RELATIONS_SWTB95_47_PINS_CURSOR_SCHEMA',
  reviewedAt:'2026-11-29T14:33:35.3809Z',
  discoverApproved:['ops_assignment_recovery_control_v2','ops_assignment_batch_control_v1','ops_desk_cancel_control_v1'],
+ rolePages:{manager:'operations',worker:'worker'},
  managerRoutes:['inbox','tasks','availability','applicants','terms','history'],
  workerRoutes:[['tasks','کارهای من','.ow-worker-tasks'],['presence','زمان حضور','.ow-worker-availability-panel'],['history','سوابق گزارش‌ها','.ow-worker-history-panel'],['account','حساب من','.ow-self-profile']]
 };
@@ -43,4 +44,11 @@ export const CONTRACT={
 export function ownerContract(mode,role){
  if(!['strict','operational'].includes(mode)||!['manager','worker'].includes(role))throw Error('OWNER_MODE_ROLE_REQUIRED');
  return {...CONTRACT,state:'ACCEPTED_READ_ONLY',mode,role,approved:[...CONTRACT.reviewedReads]};
+}
+
+// Exact role-specific entry; never navigate the anonymous registration route.
+export function roleEntry(c){
+ const page=c.rolePages?.[c.role];
+ if(!['operations','worker'].includes(page)||page!==(c.role==='manager'?'operations':c.role==='worker'?'worker':null))throw Error('ROLE_ENTRY_HELD');
+ return c.siteOrigin+c.basePath+'?page='+page;
 }

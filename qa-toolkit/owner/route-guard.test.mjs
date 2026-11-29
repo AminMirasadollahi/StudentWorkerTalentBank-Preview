@@ -4,7 +4,7 @@ import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {installGuard} from './route-guard.mjs';
-import {CONTRACT} from './contract.mjs';
+import {CONTRACT,roleEntry} from './contract.mjs';
 const tool=process.env.SWTB_QA_BROWSER_TOOL_DIR;
 if(!tool)throw Error('BROWSER_TOOL_DIR_REQUIRED');
 const {chromium}=createRequire(resolve(tool,'package.json'))('playwright');
@@ -25,7 +25,7 @@ test('actual Chrome route adapter: allow explicit read, deny mutation/foreign/re
  api.s.on('upgrade',(req,socket)=>{upgrade++;socket.destroy();});
  const other=await server((req,res)=>{external++;res.end('unexpected');});
  const site=await server((req,res)=>{
-  if(req.url==='/app/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><script type="module" src="/app/assets/index-good.js"></script><link rel="stylesheet" href="/app/assets/index-good.css"><main>fake</main>');}
+  if(['/app/?page=operations','/app/?page=worker'].includes(req.url)){res.setHeader('Content-Type','text/html');res.end('<!doctype html><script type="module" src="/app/assets/index-good.js"></script><link rel="stylesheet" href="/app/assets/index-good.css"><main>fake</main>');}
   else if(req.url.endsWith('.js')){res.setHeader('Content-Type','application/javascript');res.end('');}
   else if(req.url.endsWith('.css')){res.setHeader('Content-Type','text/css');res.end('');}
   else{res.writeHead(404);res.end();}
@@ -36,7 +36,7 @@ test('actual Chrome route adapter: allow explicit read, deny mutation/foreign/re
   browser=await chromium.launch({headless:true,channel:'chrome',args:['--no-sandbox','--disable-background-networking']});
   const ctx=await browser.newContext({serviceWorkers:'block'});
   const guard=await installGuard(ctx,c,report);
-  const page=await ctx.newPage();const initial=await page.goto(site.origin+'/app/');assert.ok(initial.ok());assert.equal(guard.invalidEntry(),false);
+  const page=await ctx.newPage();const initial=await page.goto(roleEntry(c));assert.ok(initial.ok());assert.equal(guard.invalidEntry(),false);assert.equal(page.url(),site.origin+'/app/?page=operations');
   const post=url=>page.evaluate(async u=>{try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});return r.ok;}catch{return false;}},url);
   assert.equal(await post(api.origin+'/rest/v1/rpc/ops_is_admin'),true);
   assert.equal(await post(api.origin+'/rest/v1/rpc/ops_assign_task'),false);
@@ -51,5 +51,6 @@ test('actual Chrome route adapter: allow explicit read, deny mutation/foreign/re
   assert.equal(reads,2);assert.equal(write,0);assert.equal(redirected,0);assert.equal(external,0);assert.equal(upgrade,0);
   assert.ok(report.blocked.RPC_NOT_APPROVED>=1);assert.ok(report.blocked.FOREIGN_ORIGIN>=1);assert.ok(report.blocked.REDIRECT_OR_UNEXPECTED_STATUS>=1);assert.ok(report.blocked.WEBSOCKET>=1);
   await ctx.close();
+  const worker=await browser.newContext({serviceWorkers:'block'});const wc={...c,role:'worker'};const wr={network:{},blocked:{}};await installGuard(worker,wc,wr);const wp=await worker.newPage();assert.ok((await wp.goto(roleEntry(wc))).ok());assert.equal(wp.url(),site.origin+'/app/?page=worker');await assert.rejects(()=>wp.goto(site.origin+'/app/?page=operations'));assert.equal(wr.blocked.ROLE_ENTRY_HELD,1);await worker.close();
  }finally{await browser?.close();for(const s of [api.s,site.s,other.s])await new Promise(r=>s.close(r));}
 });

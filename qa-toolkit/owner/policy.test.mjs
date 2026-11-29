@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CONTRACT,ownerContract} from './contract.mjs';
+import {CONTRACT,ownerContract,roleEntry} from './contract.mjs';
 import {assertReady,classify,validEntry,allowedResponse} from './policy.mjs';
-const ready={...CONTRACT,state:'ACCEPTED_READ_ONLY',approved:['ops_is_admin'],catalogReceipt:'TEST_FIXTURE_NOT_REAL_APPROVAL'};
+const ready={...CONTRACT,state:'ACCEPTED_READ_ONLY',approved:['ops_is_admin'],role:'manager',catalogReceipt:'TEST_FIXTURE_NOT_REAL_APPROVAL'};
 const call=(c,path,method='POST',body={},headers={})=>classify(c,{url:c.apiOrigin+path,method,body,headers});
 test('real candidate remains held; no auth or backend until review',()=>{
  assert.throws(()=>assertReady(CONTRACT),/CATALOG_REVIEW_REQUIRED/);
@@ -10,7 +10,7 @@ test('real candidate remains held; no auth or backend until review',()=>{
  assert.equal(call(CONTRACT,'/rest/v1/rpc/ops_is_admin').allowed,false);
 });
 test('exact static paths and version; no foreign, arbitrary static or query',()=>{
- for(const path of [ready.basePath,ready.basePath+'assets/'+ready.entry])assert.equal(classify(ready,{url:ready.siteOrigin+path,method:'GET'}).allowed,true);
+ for(const path of [ready.basePath+'?page=operations',ready.basePath+'assets/'+ready.entry])assert.equal(classify(ready,{url:ready.siteOrigin+path,method:'GET'}).allowed,true);
  for(const url of [ready.siteOrigin+ready.basePath+'assets/index-OLD.js',ready.siteOrigin+ready.basePath+'?token=secret','https://evil.invalid/'])assert.equal(classify(ready,{url,method:'GET'}).allowed,false);
  assert.equal(validEntry(ready,'<script src="'+ready.basePath+'assets/'+ready.entry+'"></script><link href="'+ready.basePath+'assets/'+ready.style+'">'),true);
  assert.equal(validEntry(ready,'<script src="assets/index-OLD.js"></script>'),false);
@@ -51,4 +51,15 @@ test('operational manager only: exact discover, strict and worker deny, no busin
  assert.equal(call(op,'/rest/v1/rpc/ops_assignment_batch_write_v1','POST',good).allowed,false);
  assert.equal(call(op,'/rest/v1/rpc/ops_is_admin','POST',{}, {'x-http-method-override':'DELETE'}).allowed,false);
  assert.throws(()=>ownerContract('full','manager'));
+});
+
+test('role-bound entry only, no registration, cross-role or arbitrary query',()=>{
+ for(const [role,page] of [['manager','operations'],['worker','worker']]){
+  const c=ownerContract('operational',role);assert.equal(roleEntry(c),c.siteOrigin+c.basePath+'?page='+page);
+  assert.equal(classify(c,{url:roleEntry(c),method:'GET'}).allowed,true);
+  for(const query of ['', '?page='+(page==='worker'?'operations':'worker'), '?page=registration','?page='+page+'&x=1','?page='+page+'&page='+page,'?page='+page+'#x','?page=%'+page.charCodeAt(0).toString(16)+page.slice(1)])assert.equal(classify(c,{url:c.siteOrigin+c.basePath+query,method:'GET'}).allowed,false,query);
+  assert.equal(classify(c,{url:roleEntry(c),method:'POST'}).allowed,false);
+  assert.equal(classify(c,{url:c.siteOrigin+c.basePath+'assets/'+c.entry+'?page='+page,method:'GET'}).allowed,false);
+ }
+ assert.throws(()=>roleEntry(CONTRACT),/ROLE_ENTRY_HELD/);
 });

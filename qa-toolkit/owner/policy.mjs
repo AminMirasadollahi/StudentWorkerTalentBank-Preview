@@ -1,4 +1,5 @@
 // Pure policy; no I/O. Production runner passes only its committed contract.
+import {roleEntry} from './contract.mjs';
 export function assertReady(c){
  if(c.state!=='ACCEPTED_READ_ONLY'||!c.catalogReceipt||!Array.isArray(c.approved)||!c.approved.length||
     c.approved.some(n=>!Object.hasOwn(c.candidates,n)||!c.reviewedReads?.includes(n)||c.controls.includes(n)))throw Error('CATALOG_REVIEW_REQUIRED');
@@ -13,10 +14,11 @@ export function classify(c,{url,method,body,headers={}}){
  if(u.username||u.password||u.hash)return denied('INVALID_URL');
  method=String(method).toUpperCase();
  if(Object.keys(headers).some(k=>['x-http-method-override','x-method-override','x-http-method'].includes(k.toLowerCase())))return denied('METHOD_OVERRIDE');
- const root=u.origin===c.siteOrigin&&(u.pathname===c.basePath||u.pathname===c.basePath+'index.html');
+ const root=u.origin===c.siteOrigin&&u.pathname===c.basePath;
  if(u.origin===c.siteOrigin){
-  if(!['GET','HEAD'].includes(method)||u.search)return denied('STATIC_METHOD_OR_QUERY');
-  if(root)return allowed('static','entry');
+  if(!['GET','HEAD'].includes(method))return denied('STATIC_METHOD_OR_QUERY');
+  if(root){let expected;try{expected=roleEntry(c);}catch{return denied('ROLE_ENTRY_HELD');}return u.href===expected?allowed('static','entry'):denied('ROLE_ENTRY_HELD');}
+  if(u.search)return denied('STATIC_METHOD_OR_QUERY');
   if(c.assets.includes(u.pathname.slice((c.basePath+'assets/').length))&&u.pathname.startsWith(c.basePath+'assets/'))return allowed('static','asset');
   return denied('UNPINNED_STATIC');
  }
