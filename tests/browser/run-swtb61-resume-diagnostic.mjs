@@ -184,6 +184,38 @@ try{
  await page.screenshot({path:resolve(out,'06-opportunity-after.png')})
  console.log('SWTB65_OPPORTUNITY_CONTROLLED_RESUME_PASS')
  if(nativeLeave)console.log('SWTB65_NATIVE_TAB_ACTIVATION_OBSERVED_AND_DRAFT_PASS')
+ // Opt-in fake opportunity server. Simulate committed create with lost response;
+ // never send a real network request or re-use this hook outside the test harness.
+ await page.evaluate(()=>{
+  let record=null,count=0
+  globalThis.__qaOpportunityFixture={
+   create:async({requestId,payload})=>{
+    if(++count!==1||record)throw Error('SYNTHETIC_DUPLICATE_CREATE')
+    record={requestId,payload:structuredClone(payload)}
+    throw Error('SYNTHETIC_RESPONSE_LOST_AFTER_COMMIT')
+   },
+   read:()=>record?{ok:true,templates:[{id:'qa-template',title:record.payload.title,description:record.payload.description,unit:record.payload.unitCode,kind:'general',state:'active'}],opportunities:[{id:'qa-offer',template_id:'qa-template',manager_request_id:record.requestId,state:'published',date:record.payload.startDate,end_date:record.payload.endDate,effort_budget_minutes:record.payload.totalMinutes,reserved_minutes:0,claimed_count:0,capacity:1}]}:{ok:true,templates:[],opportunities:[]},
+   count:()=>count
+  }
+ })
+ await offerDialog.getByRole('button',{name:'ثبت و انتشار کار',exact:true}).click()
+ const recover=offerDialog.getByRole('button',{name:'بررسی نتیجه از سرور',exact:true})
+ await recover.waitFor({timeout:15000})
+ assert.equal(await offerDialog.getByRole('button',{name:'بستن و حفظ پیش‌نویس',exact:true}).isDisabled(),true)
+ assert.equal(await offerDialog.getByRole('button',{name:'ثبت و انتشار کار',exact:true}).isDisabled(),true)
+ await page.keyboard.press('Escape')
+ assert.equal(await offerDialog.evaluate(e=>e.matches(':modal')),true)
+ await page.screenshot({path:resolve(out,'swtb79-opportunity-unknown.png')})
+ await recover.click()
+ await offerDialog.waitFor({state:'detached',timeout:15000})
+ await page.getByText('ثبت قبلی در سرور تأیید شد؛ هیچ کار تکراری ساخته نشد.',{exact:true}).waitFor()
+ assert.equal(await page.evaluate(()=>globalThis.__qaOpportunityFixture.count()),1)
+ await page.evaluate(()=>{delete globalThis.__qaOpportunityFixture})
+ await common.click()
+ await choices.getByRole('button',{name:/انتشار فرصت کاری/}).click()
+ await offerDialog.waitFor()
+ await offerTitle.fill('SWTB79 NEW UNSENT DRAFT')
+ console.log('SWTB79_OPPORTUNITY_UNKNOWN_RESULT_MODAL_RECOVERY_NO_DUPLICATE_PASS')
  // Actual denied typed admission must discard the retained protected UI.
  await page.evaluate(()=>{globalThis.__qaTypedRelease.ready(false);globalThis.__qaDayBatch.refresh()})
  await state('blocked');await physical.waitFor({state:'detached'})
