@@ -62,15 +62,28 @@ try{
  })
  await page.waitForFunction(n=>globalThis.__qaOpsApp.counts().identityReads>n,readsBefore,{timeout:10000})
  // Check physical DOM, not accessibility visibility or an overlay.
- const duringDetached=await physical.waitFor({state:'detached',timeout:3000}).then(()=>true,()=>false)
+ await physical.waitFor({state:'hidden',timeout:5000})
+ const duringDetached=await physical.count()===0
+ const duringHidden=!(await physical.isVisible())
+ const frozen=await page.locator('.ops-recheck-frozen[inert][aria-hidden="true"]').count()>0
+ assert.equal(duringHidden,true);assert.equal(frozen,true)
  try{await page.screenshot({path:resolve(out,'02-held-identity.png')})}
  finally{await page.evaluate(()=>{globalThis.__swtb61ReleaseIdentity();delete globalThis.__swtb61ReleaseIdentity})}
  await state('idle')
- await page.getByRole('button',{name:'+ تعریف کار',exact:true}).waitFor()
+ await dialog.waitFor({timeout:15000})
+ await title.waitFor({timeout:15000})
+ await page.waitForFunction(()=>{const e=document.querySelector('dialog[aria-labelledby="swtb22-task-editor-heading"] input[maxlength="160"]');return e&&!e.disabled&&!e.closest('fieldset:disabled')},{timeout:15000})
  const afterOpen=await physical.count()===1 && await physical.evaluate(e=>e.open===true)
  const afterTitle=afterOpen?await title.inputValue().catch(()=>null):null
  const preserved=afterOpen&&afterTitle===draft
+ assert.equal(duringDetached,false,'authorized dialog must stay mounted during suspension')
+ assert.equal(preserved,true,'same-principal draft and modal must return')
+ assert.equal(await batch.getByRole('checkbox',{name:'دانشجوکار الف',exact:true}).isChecked(),true)
  await page.screenshot({path:resolve(out,'03-after-resume.png')})
+ // Actual denied typed admission must discard the retained protected UI.
+ await page.evaluate(()=>{globalThis.__qaTypedRelease.ready(false);globalThis.__qaDayBatch.refresh()})
+ await state('blocked');await physical.waitFor({state:'detached'})
+ assert.equal(await common.count(),0)
  const c=await counts(),all=await calls()
  const nonReads=all.filter(x=>x.action!==null&&x.action!=='discover')
  assert.equal(c.reserves,0);assert.equal(c.commits,0);assert.equal(c.acks,0);assert.equal(c.legacyFallback,0)
@@ -78,9 +91,6 @@ try{
  const result={mode:'synthetic-real-chrome-event-dispatch',duringDetached,afterOpen,draftPreserved:preserved,identityReadsBefore:readsBefore,identityReadsAfter:await page.evaluate(()=>globalThis.__qaOpsApp.counts().identityReads),businessWrites:0,blockedExternal:blocked}
  await writeFile(resolve(out,'observations.json'),JSON.stringify(result,null,2))
  console.log('SWTB61_RESUME_DIAGNOSTIC '+JSON.stringify(result))
- // Diagnostic baseline only: a detected defect is evidence, not release acceptance.
- if(duringDetached&&!preserved)console.log('SWTB61_DRAFT_LIFETIME_REGRESSION_REPRODUCED')
- else if(preserved&&!duringDetached)console.log('SWTB61_DRAFT_PRESERVED_IN_THIS_PROBE')
- else console.log('SWTB61_PARTIAL_OR_INCONCLUSIVE_REPRODUCTION')
+ console.log('SWTB62_SAME_PRINCIPAL_DRAFT_RESTORED_DENIAL_UNMOUNTS_NO_WRITES')
 }catch(e){console.error('SWTB61_DIAGNOSTIC_FAILED',JSON.stringify({errors,blocked}));throw e}
 finally{await context?.close().catch(()=>{});await browser?.close().catch(()=>{});await new Promise(r=>server?.httpServer?server.httpServer.close(r):r());await rm(root,{recursive:true,force:true})}

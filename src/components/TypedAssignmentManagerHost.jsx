@@ -49,7 +49,7 @@ export default function TypedAssignmentManagerHost({fixture,ownerFactory,portMod
   pause(i);const g=i.revision
   const ok=await i.owner.check()
   if(!active(i)||g!==i.revision)return false
-  i.verified=ok;if(!ok)i.drafts.clearRetained();redraw(i);if(ok)await reload(i)
+  i.verified=ok;i.retainView=ok;if(!ok)i.drafts.clearRetained();redraw(i);if(ok)await reload(i)
   return ok
  }
  useLayoutEffect(()=>{
@@ -63,13 +63,15 @@ export default function TypedAssignmentManagerHost({fixture,ownerFactory,portMod
   const visibility=()=>{if(document.visibilityState==='hidden')suspend();else resume()}
   try{
    const owner=ownerFactory(fixture,isVisible)
-   i={owner,fixture,closed:false,terminal:false,verified:false,revision:0,editorRevision:0,batchRevision:0,legacyRevision:0,committedRevision:0,drafts:createManagerDraftGuard(),readGate:createDayBatchWorkspaceReadGate(),readScopeOwner:Object.freeze({}),workPoolRouteFence:createWorkPoolRouteFence(),workspaceReadRevision:0,data:null,deskReadTicket:null,ack:null,uiBusy:false,schedule,clearSchedule:clear}
+   i={owner,fixture,closed:false,terminal:false,verified:false,retainView:false,revision:0,editorRevision:0,batchRevision:0,legacyRevision:0,committedRevision:0,drafts:createManagerDraftGuard(),readGate:createDayBatchWorkspaceReadGate(),readScopeOwner:Object.freeze({}),workPoolRouteFence:createWorkPoolRouteFence(),workspaceReadRevision:0,data:null,deskReadTicket:null,ack:null,uiBusy:false,schedule,clearSchedule:clear}
    ref.current=i;owner.selectReadScope(scopeRef.current)
    subscription=fixture.auth.onAuthStateChange((event,session)=>{
     if(event==='INITIAL_SESSION'||!active(i))return
     clear();i.revision++;i.data=null;i.readGate.invalidate();i.verified=false
+    // Auth events are not a mere window-resume: discard retained UI on any such boundary.
+    i.retainView=false;i.drafts.clearRetained()
     const retry=owner.authChanged(event,session)
-    if(!retry){i.terminal=true;i.drafts.clearRetained()}
+    if(!retry)i.terminal=true
     redraw(i);if(retry)schedule()
    }).data.subscription
    window.addEventListener('blur',suspend);window.addEventListener('focus',resume);document.addEventListener('visibilitychange',visibility)
@@ -165,7 +167,7 @@ export default function TypedAssignmentManagerHost({fixture,ownerFactory,portMod
  }
  const guardedLogout=()=>{
   if(!active(i))return
-  i.clearSchedule();i.terminal=true;i.verified=false;i.revision++;i.data=null;i.readGate.invalidate();i.drafts.clearRetained();i.owner.terminate();redraw(i)
+  i.clearSchedule();i.terminal=true;i.verified=false;i.retainView=false;i.revision++;i.data=null;i.readGate.invalidate();i.drafts.clearRetained();i.owner.terminate();redraw(i)
   return onLogout?.()
  }
  const panel=<section className="swtb30-recovery-panel" dir="rtl" aria-label={workspace?'مالک مشترک واگذاری':undefined} data-state={workspace?snap.state:undefined}>
@@ -186,11 +188,21 @@ export default function TypedAssignmentManagerHost({fixture,ownerFactory,portMod
   </section>}
  </section>
  if(workspace){
-  if(!i.verified||checking)return panel
+  const frozen=!i.verified||checking
+  // Retain only a previously admitted typed workspace across transient suspension.
+  // No data/ticket/authority is retained by the owner. Actual denial, auth change,
+  // config change or logout still removes the authorized subtree.
+  if(frozen&&!(portMode==='typed-release'&&i.retainView&&!i.terminal))return panel
   const scopedRead=(method,ticket)=>fixture[method](()=>active(i)&&i.verified&&!parentChecking.current&&document.visibilityState==='visible'&&document.hasFocus()&&ticket?.isCurrent?.()===true)
   const stageReads=(fixture.mode==='staging-review'||portMode==='typed-release')?{readWork:ticket=>scopedRead('readWork',ticket),readCandidates:ticket=>scopedRead('readCandidates',ticket)}:{}
-  const port={...legacyPort,...stageReads,panel,readScopeOwner:i.readScopeOwner,beginScopedRead:beginWorkspaceRead,workspaceReadRevision:i.workspaceReadRevision,managerDraftGuard:i.drafts,workPoolRouteFence:i.workPoolRouteFence,
+  const port={...legacyPort,...stageReads,panel:frozen?null:panel,readScopeOwner:i.readScopeOwner,beginScopedRead:beginWorkspaceRead,workspaceReadRevision:i.workspaceReadRevision,managerDraftGuard:i.drafts,workPoolRouteFence:i.workPoolRouteFence,
    batchWorkspace:{mode:portMode,contextFor:data=>active(i)&&i.verified&&!parentChecking.current?i.readGate.contextFor(data):null,port:batchPort}}
+  if(portMode==='typed-release')return <>
+   {frozen&&<main className="report-shell report-shell--login ops-root" dir="rtl"><section className="report-login-card">{panel}</section></main>}
+   <div style={{display:'contents'}} className={frozen?'ops-recheck-frozen':undefined} inert={frozen} aria-hidden={frozen?'true':undefined}>
+    <ManagerDraftContext.Provider value={i.drafts}>{children({workspacePort:port,draftGuard:i.drafts,guardedLogout})}</ManagerDraftContext.Provider>
+   </div>
+  </>
   return <ManagerDraftContext.Provider value={i.drafts}>{children({workspacePort:port,draftGuard:i.drafts,guardedLogout})}</ManagerDraftContext.Provider>
  }
  return <section dir="rtl" aria-label="مالک مشترک واگذاری" data-state={snap.state}>{panel}{i.verified&&i.data&&scope==='work'&&!checking&&<ManagerDraftContext.Provider value={i.drafts}>{children({context:i.data,legacyPort,batchPort,editorRevision:i.editorRevision,committedRevision:i.committedRevision})}</ManagerDraftContext.Provider>}</section>
