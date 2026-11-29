@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CONTRACT} from './contract.mjs';
 import {assertReady,classify,validEntry,allowedResponse} from './policy.mjs';
-const ready={...CONTRACT,state:'ACCEPTED_READ_ONLY',approved:['ops_is_admin','ops_assignment_batch_control_v1'],catalogReceipt:'TEST_FIXTURE_NOT_REAL_APPROVAL'};
+const ready={...CONTRACT,state:'ACCEPTED_READ_ONLY',approved:['ops_is_admin'],catalogReceipt:'TEST_FIXTURE_NOT_REAL_APPROVAL'};
 const call=(c,path,method='POST',body={},headers={})=>classify(c,{url:c.apiOrigin+path,method,body,headers});
 test('real candidate remains held; no auth or backend until review',()=>{
  assert.throws(()=>assertReady(CONTRACT),/CATALOG_REVIEW_REQUIRED/);
@@ -23,10 +23,14 @@ test('auth scope and mutation/unknown RPC default deny',()=>{
  assert.equal(call(ready,'/rest/v1/rpc/ops_is_admin','POST',{unexpected:true}).allowed,false);
  assert.equal(call(ready,'/rest/v1/rpc/ops_is_admin','POST',{}, {'content-profile':'swtb_internal'}).allowed,false);
 });
-test('discover exact body, no reserve/commit/cancel/acknowledge or replay; redirects denied',()=>{
+test('ALL recovery controls including discover blocked; redirects denied',()=>{
  const path='/rest/v1/rpc/ops_assignment_batch_control_v1';
  const b={p_action:'discover',p_epoch:null,p_request_id:null};
- assert.equal(call(ready,path,'POST',b).allowed,true);
+ assert.equal(call(ready,path,'POST',b).allowed,false);
+ for(const name of CONTRACT.controls){
+  assert.equal(call(ready,'/rest/v1/rpc/'+name,'POST',b).reason,'RECOVERY_CONTROL_NOT_READ_ONLY');
+  assert.throws(()=>assertReady({...ready,approved:[...ready.approved,name],reviewedReads:[...ready.reviewedReads,name]}),/CATALOG_REVIEW_REQUIRED/);
+ }
  for(const a of ['reserve','commit','cancel','acknowledge','unknown'])assert.equal(call(ready,path,'POST',{...b,p_action:a}).allowed,false);
  assert.equal(call(ready,path,'POST',{...b,p_epoch:1}).allowed,false);
  assert.equal(call(ready,path,'POST',{...b,p_request_id:'id'}).allowed,false);

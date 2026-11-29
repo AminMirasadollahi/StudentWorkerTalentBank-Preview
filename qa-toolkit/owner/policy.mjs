@@ -1,7 +1,7 @@
 // Pure policy; no I/O. Production runner passes only its committed contract.
 export function assertReady(c){
  if(c.state!=='ACCEPTED_READ_ONLY'||!c.catalogReceipt||!c.approved.length||
-    c.approved.some(n=>!Object.hasOwn(c.candidates,n)))throw Error('CATALOG_REVIEW_REQUIRED');
+    c.approved.some(n=>!Object.hasOwn(c.candidates,n)||!c.reviewedReads?.includes(n)||c.controls.includes(n)))throw Error('CATALOG_REVIEW_REQUIRED');
 }
 const denied=reason=>({allowed:false,kind:'blocked',reason});
 const allowed=(kind,route)=>({allowed:true,kind,route});
@@ -27,10 +27,10 @@ export function classify(c,{url,method,body,headers={}}){
  // No global logout, password resets, invitations, direct table/storage/Edge requests.
  if(!u.pathname.startsWith('/rest/v1/rpc/')||method!=='POST'||u.search)return denied('ENDPOINT_OR_METHOD');
  const name=u.pathname.slice('/rest/v1/rpc/'.length);
+ if(c.controls.includes(name))return denied('RECOVERY_CONTROL_NOT_READ_ONLY');
  if(!c.approved.includes(name)||!Object.hasOwn(c.candidates,name))return denied('RPC_NOT_APPROVED');
  if(['content-profile','accept-profile'].some(k=>headers[k]!==undefined&&headers[k]!=='public'))return denied('SCHEMA_NOT_PUBLIC');
  if(!exact(body,c.candidates[name])||!Object.values(body).every(primitive))return denied('RPC_ARGUMENTS');
- if(c.controls.includes(name)&&!(body.p_action==='discover'&&body.p_epoch===null&&body.p_request_id===null))return denied('CONTROL_NOT_DISCOVER');
  return allowed('rpc',name);
 }
 export function validEntry(c,html){
