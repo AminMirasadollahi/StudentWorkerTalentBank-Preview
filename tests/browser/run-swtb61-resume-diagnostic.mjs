@@ -1,0 +1,86 @@
+// Actual production-mode OpsApp entry, fake operations module and fake RPCs only.
+import assert from 'node:assert/strict'
+import {mkdir,writeFile,mkdtemp,readFile,readdir,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {createRequire} from 'node:module'
+import {resolve,join} from 'node:path'
+import {build,preview} from 'vite'
+const tool=process.env.SWTB23_BROWSER_TOOL_DIR
+if(!tool)throw Error('BROWSER_TOOL_DIR_REQUIRED')
+const {chromium}=createRequire(resolve(tool,'package.json'))('playwright')
+const ref='pmwxryavkrjcdobwkryw'
+for(const n of ['MANAGER_SHELL_UI','TASKS_FOCUS_UI','WORK_POOL_FOCUS_UI','REVIEW_FOCUS_UI','HISTORY_FOCUS_UI'])process.env['VITE_SWTB22_'+n]='true'
+Object.assign(process.env,{NODE_ENV:'production',VITE_SWTB32_TYPED_ASSIGNMENT_RELEASE:'true',VITE_SWTB32_TYPED_RELEASE_PROJECT_REF:ref,VITE_SWTB32_TYPED_RELEASE_ID:'a'.repeat(40),VITE_SWTB28_STAGING_REVIEW_UI:'false',VITE_SWTB22_RECOVERY_REVIEW_UI:'false',VITE_SWTB22_RECOVERY_RELEASE_UI:'true',VITE_SWTB22_RECOVERY_RELEASE_PROJECT_REF:ref,VITE_SWTB23_WORKER_POLICY_RELEASE:'true',VITE_SWTB24_R5_MANAGER_IA_UI:'true',VITE_SWTB19_UNIFIED_WORK_UI:'true',VITE_SWTB21_WORK_POOL_UI:'true',VITE_SWTB21_TERM_MEMBERSHIP_UI:'false',VITE_SWTB18_PRESENCE_APPROVAL_UI:'false',VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',VITE_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fake_build_only'})
+const out=resolve('test-results/swtb61-resume-diagnostic')
+await mkdir(out,{recursive:true})
+const root=await mkdtemp(join(tmpdir(),'swtb61-resume-build-'))
+let server,browser,context,page,blocked=0
+const errors=[]
+try{
+ const configFile=resolve('tests/browser/vite.swtb27-opsapp.config.mjs'),entry='tests/browser/swtb32-typed-release-opsapp.html'
+ await build({configFile,mode:'production',base:'/',build:{outDir:root,emptyOutDir:true,rollupOptions:{input:resolve(entry)}}})
+ const assets=await readdir(join(root,'assets'));let found=false
+ for(const a of assets.filter(a=>a.endsWith('.js'))){const s=await readFile(join(root,'assets',a),'utf8');assert.doesNotMatch(s,/SWTB28_STAGING_REVIEW_BLOCKED/);if(s.includes('TYPED_RELEASE_ADMISSION_BLOCKED'))found=true}
+ assert.equal(found,true,'RELEASE_ENTRY_NOT_BUILT')
+ server=await preview({configFile,mode:'production',base:'/',build:{outDir:root},preview:{host:'127.0.0.1',port:4189,strictPort:true}})
+ browser=await chromium.launch({headless:true,channel:'chrome',args:['--no-sandbox','--disable-background-networking']})
+ context=await browser.newContext({viewport:{width:1440,height:900},locale:'fa-IR',serviceWorkers:'block'})
+ await context.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:4189'?r.continue():(blocked++,r.abort('blockedbyclient')))
+ page=await context.newPage();page.on('pageerror',e=>errors.push(e.message))
+ await page.goto('http://127.0.0.1:4189/'+entry,{waitUntil:'domcontentloaded'});await page.bringToFront()
+ const button=name=>page.getByRole('button',{name,exact:true})
+ const state=async n=>page.locator('[aria-label="مالک مشترک واگذاری"][data-state="'+n+'"]').waitFor({timeout:15000})
+ const route=id=>page.locator('[data-swtb22-route="'+id+'"]')
+ const calls=()=>page.evaluate(()=>globalThis.__qaTypedRelease.calls())
+ const counts=()=>page.evaluate(()=>globalThis.__qaDayBatch.counts())
+ await state('blocked');assert.equal(await button('+ تعریف کار').count(),0);assert.equal(await button('خروج').isEnabled(),true)
+ assert.deepEqual((await calls()).map(x=>x.route),['ops_assignment_typed_release_status_v2'])
+ await page.evaluate(()=>globalThis.__qaTypedRelease.ready(true))
+ await button('بررسی مجدد دسترسی').click();await state('idle')
+ await route('tasks').click();await state('idle')
+ // Deterministic activation events in actual Chrome, with the existing synthetic server.
+ // Not a real-account or OS focus acceptance; no reserve/commit/ack requests.
+ const common=button('+ تعریف کار')
+ const dialog=page.getByRole('dialog',{name:'واگذاری مجموعه‌ای کارها'})
+ const physical=page.locator('dialog[aria-labelledby="swtb22-task-editor-heading"]')
+ await common.click()
+ await page.getByRole('group',{name:'روش تخصیص کار'}).getByRole('button',{name:/واگذاری مجموعه‌ای/}).click()
+ await dialog.waitFor()
+ const batch=dialog.getByRole('region',{name:'پیش‌نمایش واگذاری مجموعه‌ای'})
+ const title=batch.getByLabel('عنوان کار ۱',{exact:true})
+ const draft='SWTB61 SYNTHETIC UNSAVED DRAFT'
+ await title.fill(draft)
+ await batch.getByRole('checkbox',{name:'دانشجوکار الف',exact:true}).check()
+ assert.equal(await title.inputValue(),draft)
+ assert.equal(await physical.count(),1)
+ await page.screenshot({path:resolve(out,'01-before-resume.png')})
+ const readsBefore=await page.evaluate(()=>globalThis.__qaOpsApp.counts().identityReads)
+ await page.evaluate(()=>{
+   globalThis.__swtb61ReleaseIdentity=globalThis.__qaOpsApp.holdIdentity()
+   window.dispatchEvent(new Event('blur'))
+   window.dispatchEvent(new Event('focus'))
+ })
+ await page.waitForFunction(n=>globalThis.__qaOpsApp.counts().identityReads>n,readsBefore,{timeout:10000})
+ // Check physical DOM, not accessibility visibility or an overlay.
+ const duringDetached=await physical.waitFor({state:'detached',timeout:3000}).then(()=>true,()=>false)
+ try{await page.screenshot({path:resolve(out,'02-held-identity.png')})}
+ finally{await page.evaluate(()=>{globalThis.__swtb61ReleaseIdentity();delete globalThis.__swtb61ReleaseIdentity})}
+ await state('idle')
+ await page.getByRole('button',{name:'+ تعریف کار',exact:true}).waitFor()
+ const afterOpen=await physical.count()===1 && await physical.evaluate(e=>e.open===true)
+ const afterTitle=afterOpen?await title.inputValue().catch(()=>null):null
+ const preserved=afterOpen&&afterTitle===draft
+ await page.screenshot({path:resolve(out,'03-after-resume.png')})
+ const c=await counts(),all=await calls()
+ const nonReads=all.filter(x=>x.action!==null&&x.action!=='discover')
+ assert.equal(c.reserves,0);assert.equal(c.commits,0);assert.equal(c.acks,0);assert.equal(c.legacyFallback,0)
+ assert.deepEqual(nonReads,[]);assert.equal(blocked,0);assert.deepEqual(errors,[])
+ const result={mode:'synthetic-real-chrome-event-dispatch',duringDetached,afterOpen,draftPreserved:preserved,identityReadsBefore:readsBefore,identityReadsAfter:await page.evaluate(()=>globalThis.__qaOpsApp.counts().identityReads),businessWrites:0,blockedExternal:blocked}
+ await writeFile(resolve(out,'observations.json'),JSON.stringify(result,null,2))
+ console.log('SWTB61_RESUME_DIAGNOSTIC '+JSON.stringify(result))
+ // Diagnostic baseline only: a detected defect is evidence, not release acceptance.
+ if(duringDetached&&!preserved)console.log('SWTB61_DRAFT_LIFETIME_REGRESSION_REPRODUCED')
+ else if(preserved&&!duringDetached)console.log('SWTB61_DRAFT_PRESERVED_IN_THIS_PROBE')
+ else console.log('SWTB61_PARTIAL_OR_INCONCLUSIVE_REPRODUCTION')
+}catch(e){console.error('SWTB61_DIAGNOSTIC_FAILED',JSON.stringify({errors,blocked}));throw e}
+finally{await context?.close().catch(()=>{});await browser?.close().catch(()=>{});await new Promise(r=>server?.httpServer?server.httpServer.close(r):r());await rm(root,{recursive:true,force:true})}

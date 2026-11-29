@@ -1,0 +1,32 @@
+name: SWTB61 synthetic resume diagnostic (NO DEPLOY)
+on:
+  push:
+    branches: [review/swtb61-resume-stabilization-20261129]
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    if: github.repository == 'AminMirasadollahi/StudentWorkerTalentBank-Preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Existing Chrome with isolated synthetic server
+        run: |
+          google-chrome --version
+          export SWTB23_BROWSER_TOOL_DIR="$RUNNER_TEMP/swtb61-browser"
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --prefix "$SWTB23_BROWSER_TOOL_DIR" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          node --check tests/browser/run-swtb61-resume-diagnostic.mjs
+          node tests/browser/run-swtb61-resume-diagnostic.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: swtb61-synthetic-only
+          path: test-results/swtb61-resume-diagnostic
+          retention-days: 7
