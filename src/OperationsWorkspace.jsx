@@ -1210,6 +1210,19 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
   const [createIntent,setCreateIntent]=useState(null)
   const [createNotice,setCreateNotice]=useState('')
   const commonCreateRef=useRef(null)
+  const createChoiceDialogRef=useRef(null)
+  const closeCreateChoice=()=>{
+    const dialog=createChoiceDialogRef.current
+    if(dialog?.open)dialog.close()
+    setCreateChoiceOpen(false)
+    commonCreateRef.current?.focus({preventScroll:true})
+  }
+  useLayoutEffect(()=>{
+    if(!createChoiceOpen||!commonWorkEntry)return
+    const dialog=createChoiceDialogRef.current
+    if(dialog&&!dialog.open){dialog.showModal();dialog.querySelector('h2')?.focus({preventScroll:true})}
+    return ()=>{if(dialog?.open)dialog.close()}
+  },[createChoiceOpen,commonWorkEntry])
   const [taskEditorOpen,setTaskEditorOpen]=useState(false)
   const [taskEditorKind,setTaskEditorKind]=useState('direct')
   const [prerequisiteTaskId,setPrerequisiteTaskId]=useState(null)
@@ -1329,7 +1342,7 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
     if(view===target&&draftScope?.hasDraft()){
       setCreateNotice('ابتدا فرم یا تغییرات ثبت‌نشده فعلی را تعیین‌تکلیف کنید.');return
     }
-    setCreateChoiceOpen(false)
+    closeCreateChoice()
     const intent={target,kind,scope:draftScope,generation:draftScope.generation(),owner:assignmentReceiptPort?.readScopeOwner,context:kind==='batch'?batchContext:null}
     if(view!==target&&setNavigation(previous=>({...previous,workView:target}))!==true)return
     setCreateIntent(intent)
@@ -1349,6 +1362,7 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
     }
   },[createIntent,commonWorkEntry,draftScope,view,readFailed,loading,active.length,workPoolRouteFence,canOpenBatch,batchContext,assignmentReceiptPort?.readScopeOwner,assignmentDialogDate,taskEditorOpen,typedRecoveryOnly])
   useEffect(()=>{setCreateChoiceOpen(false);setCreateNotice('')},[view,draftScope])
+  useEffect(()=>{if(readFailed)setCreateChoiceOpen(false)},[readFailed])
   const finishPoolLaunch=(intent)=>setCreateIntent(current=>current===intent?null:current)
   const chosen=workers.find(w=>w.id===workerId)
   const allWorkerHistory=scopeWorkerHistory(data,historyWorkerId)
@@ -1459,28 +1473,35 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
     {loading&&<p className="ow-muted">در حال دریافت اطلاعات…</p>}
     <Message error={error} notice={notice}/>
 
-    {commonWorkEntry&&['tasks','workPool'].includes(view)&&<section className="report-panel swtb24-work-entry" aria-label="تعریف و واگذاری کار"
-      onKeyDown={event=>{if(createChoiceOpen&&event.key==='Escape'){event.preventDefault();setCreateChoiceOpen(false);commonCreateRef.current?.focus()}}}>
+    {commonWorkEntry&&['tasks','workPool'].includes(view)&&<section className="report-panel swtb24-work-entry" aria-label="تعریف و واگذاری کار">
       <div className="report-panel-heading">
-        <div><h2>تعریف و واگذاری کار</h2><p className="ow-muted">روش تخصیص را انتخاب کنید؛ هنوز کاری ثبت نمی‌شود.</p></div>
+        <div><h2>تعریف و واگذاری کار</h2><p className="ow-muted">کار جدید را از یک مسیر مشترک تعریف کنید.</p></div>
         <button type="button" className="report-btn report-btn--primary" ref={commonCreateRef}
-          disabled={loading||readFailed} aria-expanded={createChoiceOpen} aria-controls="swtb24-create-choices"
-          onClick={()=>{setCreateNotice('');setCreateChoiceOpen(v=>!v)}}>+ تعریف کار</button>
+          disabled={loading||readFailed} aria-haspopup="dialog" aria-expanded={createChoiceOpen} aria-controls="swtb77-create-dialog"
+          onClick={()=>{setCreateNotice('');setCreateChoiceOpen(true)}}>+ تعریف کار</button>
       </div>
-      {createChoiceOpen&&<div id="swtb24-create-choices" className="swtb24-create-choices"
-        role="group" aria-label="روش تخصیص کار">
-        <button type="button" disabled={active.length===0||typedRecoveryOnly} onClick={()=>launchWorkEditor('tasks')}>
-          <strong>واگذاری مستقیم</strong><small>انتخاب دانشجوکاران مشخص توسط مدیر</small>
-        </button>
-        {batchWorkspace&&<button type="button" disabled={!canOpenBatch} onClick={()=>launchWorkEditor('tasks','batch')}>
-          <strong>واگذاری مجموعه‌ای</strong><small>{canOpenBatch?'تعریف چند کار و تعیین مسئولان هر کار':'در انتظار نیمسال فعال و وضعیت معتبر واگذاری'}</small>
-        </button>}
-        <button type="button" onClick={()=>launchWorkEditor('workPool')}>
-          <strong>انتشار فرصت کاری</strong><small>انتخاب کار توسط دانشجوکاران واجد شرایط</small>
-        </button>
-        <button type="button" className="report-btn report-btn--light" onClick={()=>{setCreateChoiceOpen(false);commonCreateRef.current?.focus()}}>انصراف</button>
-      </div>}
-      {createNotice&&<p role="status">{createNotice}</p>}
+      {createChoiceOpen&&<dialog id="swtb77-create-dialog" ref={createChoiceDialogRef}
+        className="ow-assignment-dialog swtb77-create-dialog" aria-labelledby="swtb77-create-heading"
+        onCancel={event=>{event.preventDefault();closeCreateChoice()}}>
+        <header className="swtb77-create-heading">
+          <div><h2 id="swtb77-create-heading" tabIndex={-1}>تعریف کار جدید</h2>
+          <p className="ow-muted">روش تخصیص را انتخاب کنید. هنوز هیچ کاری ثبت نمی‌شود.</p></div>
+        </header>
+        <div id="swtb24-create-choices" className="swtb24-create-choices" role="group" aria-label="روش تخصیص کار">
+          <button type="button" disabled={loading||readFailed||active.length===0||typedRecoveryOnly} onClick={()=>launchWorkEditor('tasks')}>
+            <strong>واگذاری مستقیم</strong><small>یک کار برای دانشجوکاران مشخص</small>
+          </button>
+          {batchWorkspace&&<button type="button" disabled={loading||readFailed||!canOpenBatch} onClick={()=>launchWorkEditor('tasks','batch')}>
+            <strong>واگذاری مجموعه‌ای</strong><small>{canOpenBatch?'چند کار و تعیین مسئولان هر کار':'در انتظار نیمسال فعال و وضعیت معتبر واگذاری'}</small>
+          </button>}
+          <button type="button" disabled={loading||readFailed} onClick={()=>launchWorkEditor('workPool')}>
+            <strong>انتشار فرصت کاری</strong><small>انتخاب کار توسط دانشجوکاران واجد شرایط</small>
+          </button>
+          <button type="button" className="report-btn report-btn--light swtb77-create-cancel" onClick={closeCreateChoice}>انصراف</button>
+        </div>
+        {createNotice&&<p role="status">{createNotice}</p>}
+      </dialog>}
+      {!createChoiceOpen&&createNotice&&<p role="status">{createNotice}</p>}
     </section>}
     {view==='terms'&&<TermBudgetPanel workers={workers} refreshRevision={refreshRevision}
       focusedUI={hideSectionTabs&&focusTermBudgetUIEnabled}/>}
