@@ -126,8 +126,11 @@ try{
  await panel.screenshot({path:resolve(out,'ready-tools-open.png')})
  await page.evaluate(()=>globalThis.__qaTypedRelease.drain())
  await button('بررسی مجدد آمادگی واگذاری').click()
- await state('idle')
  await page.getByText('ثبت درخواست جدید موقتاً متوقف است. می‌توانید وضعیت درخواست قبلی و رسید آن را بررسی و تعیین تکلیف کنید.',{exact:true}).waitFor()
+ // First await the new capability, then its discovery/refresh to settle.
+ // A stale pre-click idle state or a busy state is not acceptance.
+ await state('idle')
+ await button('بررسی وضعیت درخواست').waitFor({state:'visible',timeout:15000})
  assert.equal(await panel.count(),0)
  assert.equal(await button('بررسی مجدد آمادگی واگذاری').isVisible(),true)
  assert.equal(await button('بررسی وضعیت درخواست').isVisible(),true)
