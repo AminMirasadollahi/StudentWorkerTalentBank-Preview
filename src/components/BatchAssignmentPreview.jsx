@@ -7,6 +7,7 @@ import {useManagerRetainedState} from '../lib/managerDraftGuard.mjs'
 import './batch-assignment-preview.css'
 import {managerIdentityLabel} from '../lib/managerIdentityLabel.mjs'
 import AssignmentWorkerPicker from './AssignmentWorkerPicker.jsx'
+import {visibleAssignmentWorkers} from '../lib/assignmentWorkerSearch.mjs'
 const labels={library:'کتابخانه',research:'پژوهش',public_relations:'روابط عمومی'}
 const fa=x=>Number(x).toLocaleString('fa-IR')
 const day=x=>new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(x+'T12:00:00Z'))
@@ -22,6 +23,7 @@ export default function BatchAssignmentPreview({context,reviewPort=null}){
  const submitLock=useRef(false)
  const [submitting,setSubmitting]=useState(false)
  const [notice,setNotice]=useState('')
+ const [matrixQuery,setMatrixQuery]=useState('')
  const enabled=['synthetic-review','typed-release'].includes(reviewPort?.mode)&&reviewPort?.snapshot?.canStart===true&&typeof reviewPort.submit==='function'
  const locked=reviewPort!==null&&(!enabled||submitting)
  const change=fn=>{if(locked||submitLock.current)return;retained.change(fn);setReview(null);setNotice('')}
@@ -30,6 +32,12 @@ export default function BatchAssignmentPreview({context,reviewPort=null}){
  const field=(id,key,value)=>rowChange(id,r=>({...r,[key]:value}))
  const toggle=(id,worker)=>rowChange(id,r=>({...r,workerIds:r.workerIds.includes(worker)?r.workerIds.filter(x=>x!==worker):[...r.workerIds,worker]}))
  const workers=context.workers.filter(w=>w.state==='active')
+ const matrixWorkers=visibleAssignmentWorkers(workers,matrixQuery)
+ const activeIds=new Set(workers.map(w=>w.id))
+ const shownIds=new Set(matrixWorkers.map(w=>w.id))
+ const selectedPairs=draft.rows.reduce((n,r)=>n+r.workerIds.length,0)
+ const hiddenPairs=draft.rows.reduce((n,r)=>n+r.workerIds.filter(id=>activeIds.has(id)&&!shownIds.has(id)).length,0)
+ const missingPairs=draft.rows.reduce((n,r)=>n+r.workerIds.filter(id=>!activeIds.has(id)).length,0)
  const workerName=id=>managerIdentityLabel(workers.find(w=>w.id.toLowerCase()===id)?.name,id)
  const displayReview=review?.context===context&&review?.draft===draft?review.result:null
  const submit=async()=>{
@@ -68,10 +76,22 @@ export default function BatchAssignmentPreview({context,reviewPort=null}){
    </fieldset>)}
   </div>
   <button type="button" className="report-btn report-btn--light" onClick={()=>change(p=>{let n=2;while(p.rows.some(r=>r.id==='row-'+n))n++;return {...p,rows:[...p.rows,blank('row-'+n)]}})}>+ افزودن کار دیگر</button>
-  {draft.rows.length>1&&<section><h3>تخصیص مسئولان</h3><p>فقط مواردی که علامت می‌زنید در پیش‌نمایش منظور می‌شوند.</p>
-   <div className="swtb24-batch-matrix-scroll"><table><thead><tr><th scope="col">کار</th>{workers.map(w=><th scope="col" key={w.id}>{managerIdentityLabel(w.name,w.id)}</th>)}</tr></thead><tbody>
-    {draft.rows.map((r,i)=><tr key={r.id}><th scope="row">{r.title||'کار '+fa(i+1)}</th>{workers.map(w=><td key={w.id}><input type="checkbox" aria-label={'کار '+fa(i+1)+' — '+managerIdentityLabel(w.name,w.id)} checked={r.workerIds.includes(w.id)} onChange={()=>toggle(r.id,w.id)}/></td>)}</tr>)}
-   </tbody></table></div></section>}
+  {draft.rows.length>1&&<section className="swtb81-matrix" aria-label="ماتریس تخصیص مسئولان">
+   <h3>تخصیص مسئولان</h3>
+   <p>فقط موارد علامت‌خورده در پیش‌نمایش منظور می‌شوند؛ جست‌وجو انتخاب‌ها را تغییر نمی‌دهد.</p>
+   <div className="swtb81-matrix-tools">
+    <label className="report-field"><span>جست‌وجوی دانشجوکار</span><input type="search" aria-label="جست‌وجوی دانشجوکار در ماتریس" value={matrixQuery} onChange={e=>setMatrixQuery(e.target.value)} placeholder="جست‌وجوی نام"/></label>
+    {matrixQuery&&<button type="button" className="report-btn report-btn--light" onClick={()=>setMatrixQuery('')}>نمایش همه افراد</button>}
+    <p role="status" className="swtb81-matrix-count">{fa(matrixWorkers.length)} نفر از {fa(workers.length)} دانشجوکار فعال · {fa(selectedPairs)} تخصیص انتخاب‌شده{hiddenPairs>0?' · '+fa(hiddenPairs)+' انتخاب خارج از نتایج جست‌وجو':''}</p>
+   </div>
+   {missingPairs>0&&<div className="swtb81-matrix-missing" role="alert">
+    <p>{fa(missingPairs)} انتخاب دیگر در فهرست فعال موجود نیست؛ قبل از ثبت بررسی کنید.</p>
+    {draft.rows.flatMap((r,i)=>r.workerIds.filter(id=>!activeIds.has(id)).map(id=><button type="button" key={r.id+':'+id} className="report-btn report-btn--light" onClick={()=>toggle(r.id,id)}>حذف انتخاب نامعتبر کار {fa(i+1)} · {managerIdentityLabel('',id)}</button>))}
+   </div>}
+   {matrixWorkers.length>0?<div className="swtb24-batch-matrix-scroll swtb81-matrix-scroll" role="region" aria-label="جدول تخصیص مسئولان" tabIndex={0}><table><thead><tr><th scope="col">کار</th>{matrixWorkers.map(w=><th scope="col" key={w.id}>{managerIdentityLabel(w.name,w.id)}</th>)}</tr></thead><tbody>
+    {draft.rows.map((r,i)=><tr key={r.id}><th scope="row"><span>{r.title||'کار '+fa(i+1)}</span><small>{fa(r.workerIds.length)} نفر انتخاب‌شده</small></th>{matrixWorkers.map(w=><td key={w.id} className={r.workerIds.includes(w.id)?'is-selected':undefined}><input type="checkbox" aria-label={'کار '+fa(i+1)+' — '+managerIdentityLabel(w.name,w.id)} checked={r.workerIds.includes(w.id)} onChange={()=>toggle(r.id,w.id)}/></td>)}</tr>)}
+   </tbody></table></div>:<p role="status">دانشجوکار فعالی مطابق جست‌وجو یافت نشد.</p>}
+  </section>}
   <button type="button" className="report-btn report-btn--primary" onClick={()=>{setReview({context,draft,result:previewBatchAssignment(draft,context)});requestAnimationFrame(()=>previewRef.current?.focus())}}>بررسی تخصیص</button>
   {['synthetic-review','typed-release'].includes(reviewPort?.mode)&&retained.dirty&&<button type="button" className="report-btn report-btn--light" onClick={()=>{if(locked||submitLock.current)return;if(window.confirm('پیش‌نویس ثبت‌نشده حذف شود؟')){retained.reset();setReview(null);setNotice('')}}}>حذف پیش‌نویس محلی</button>}
   <div ref={previewRef} tabIndex={-1} aria-live="polite">
