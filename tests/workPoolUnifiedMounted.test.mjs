@@ -69,7 +69,7 @@ after(async()=>{
  dom?.window.close()
  for(const p of ['window','document','HTMLElement','IS_REACT_ACT_ENVIRONMENT'])
   delete globalThis[p]
- mock.timers.disable()
+ mock.timers.reset()
 })
 async function mount(Component,props={}){
  const host=document.createElement('div')
