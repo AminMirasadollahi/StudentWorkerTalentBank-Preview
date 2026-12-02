@@ -146,6 +146,15 @@ test('SWTB49 manual authorization shell rejects missing or wrong confirmations a
  const script=checkout.split('\n').map(line=>line.replace(/^ {10}/,'')).join('\n')
  const head=spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8'});assert.equal(head.status,0)
  const run=sha=>spawnSync('bash',['-c',script],{env:{PATH:process.env.PATH,GITHUB_SHA:sha},encoding:'utf8'})
- const good=run(head.stdout.trim());assert.ifError(good.error);assert.equal(good.status,0,good.stderr)
+ const good=run(head.stdout.trim());assert.ifError(good.error)
+ const sourceTree=spawnSync('git',['rev-parse','HEAD:src'],{encoding:'utf8'})
+ assert.equal(sourceTree.status,0)
+ if(sourceTree.stdout.trim()===src){
+  assert.equal(good.status,0,good.stderr)
+ }else{
+  // A feature PR that changes src must fail the production Pages baseline
+  // gate even when its own checkout SHA is internally consistent.
+  assert.notEqual(good.status,0,'modified source tree must not pass the published release baseline')
+ }
  const bad=run('0'.repeat(40));assert.ifError(bad.error);assert.notEqual(bad.status,0)
 })
