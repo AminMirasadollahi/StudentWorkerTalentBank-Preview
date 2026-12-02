@@ -31,8 +31,22 @@ const env=Object.freeze({
 })
 const preserved=['VITE_SWTB22_MANAGER_SHELL_UI','VITE_SWTB22_WORK_POOL_FOCUS_UI','VITE_SWTB22_TASKS_FOCUS_UI','VITE_SWTB22_PRESENCE_FOCUS_UI','VITE_SWTB22_REVIEW_FOCUS_UI','VITE_SWTB22_HISTORY_FOCUS_UI','VITE_SWTB22_TERM_FOCUS_UI','VITE_OPS_EMAIL_INVITES_AVAILABLE','VITE_SWTB17_MANAGER_V3_IDENTITY_FALLBACK','VITE_SWTB18_PRESENCE_APPROVAL_UI','VITE_SWTB19_UNIFIED_WORK_UI']
 function git(...args){return execFileSync('git',args,{encoding:'utf8'}).trim()}
-test('accepted SWTB75–81 frontend tree and protected Pages remain exact',()=>{
- for(const [path,pin] of Object.entries(pins))assert.equal(git('rev-parse','HEAD:'+path),pin,path)
+test('published SWTB75–81 baseline stays pinned; review source changes cannot relax Pages release controls',()=>{
+ const actualSrc=git('rev-parse','HEAD:src')
+ for(const [path,pin] of Object.entries(pins)){
+  if(path==='src')continue
+  assert.equal(git('rev-parse','HEAD:'+path),pin,path)
+ }
+ const pages=git('show','HEAD:.github/workflows/pages.yml')
+ assert.ok(pages.includes('git rev-parse HEAD:src)" = "'+pins.src+'"'),'Pages must retain the exact published source-tree pin')
+ if(actualSrc!==pins.src){
+  // A product PR may change src for review, but cannot change the exact
+  // main-only publication guard or claim the new tree is already released.
+  assert.equal(process.env.GITHUB_EVENT_NAME,'pull_request')
+  assert.equal(process.env.GITHUB_BASE_REF,'main')
+ }else{
+  assert.equal(actualSrc,pins.src,'published baseline source tree')
+ }
  assert.equal(git('status','--porcelain','--','src','index.html','package.json','vite.config.js','.env.production','.github/workflows/pages.yml'),'')
  // Operations release CI may install dependencies without changing runtime source.
  assert.equal(git('rev-parse','HEAD:package-lock.json'),pins['package-lock.json'])
