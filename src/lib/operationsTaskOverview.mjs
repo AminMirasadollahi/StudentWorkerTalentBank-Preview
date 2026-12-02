@@ -1,5 +1,6 @@
 // Management dashboard projection only: never mutates worker data or calls APIs.
 // Task workflow stage is categorical. Approved minutes are NOT a percentage of work.
+import {taskScheduleSortKey} from './taskSchedule.mjs'
 const openStages=new Set(['assigned','in_progress','submitted','needs_changes'])
 const stages=Object.freeze({
   assigned:{label:'واگذار شده',step:1},
@@ -37,7 +38,7 @@ export function selectManagerTasks(data,filters={}){
     (!search||String(task.title||'').toLocaleLowerCase('fa').includes(search)))
   const asc=filters.order==='oldest'
   return [...tasks].sort((a,b)=>{
-    const c=String(a.planned_date||'').localeCompare(String(b.planned_date||''))
+    const c=taskScheduleSortKey(a).localeCompare(taskScheduleSortKey(b))
     if(c)return asc?c:-c
     const time=String(a.created_at||'').localeCompare(String(b.created_at||''))
     if(time)return asc?time:-time
