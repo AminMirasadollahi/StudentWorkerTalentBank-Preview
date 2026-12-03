@@ -68,3 +68,13 @@ test('existing scoped manager host uses V4 only after matching window admission'
  assert.deepEqual(await fixture.readWork(()=>true),work)
  assert.deepEqual(calls,['ops_window_release_status_v1','ops_get_operations_v4'])
 })
+
+
+test('dedicated M3 staging build is exact-target and window-only; production admission stays pinned',()=>{
+ const staging='zfwiurpbwoplidavnnyh', s={...env,VITE_SWTB_REV05_STAGING_ONLY:'true',VITE_SWTB_REV05_WINDOW_RELEASE:'true',VITE_SWTB32_TYPED_RELEASE_PROJECT_REF:staging,VITE_SWTB22_RECOVERY_RELEASE_PROJECT_REF:staging,VITE_SUPABASE_URL:'https://'+staging+'.supabase.co'}
+ assert.equal(resolveTypedAssignmentReleaseConfig(s).projectRef,staging)
+ assert.equal(resolveTypedAssignmentReleaseConfig(s).contract,'swtb-window-v1')
+ for(const patch of [{VITE_SWTB_REV05_STAGING_ONLY:'false'},{VITE_SWTB_REV05_STAGING_ONLY:'TRUE'},{VITE_SWTB_REV05_WINDOW_RELEASE:'false'},{VITE_SUPABASE_URL:env.VITE_SUPABASE_URL},{VITE_SWTB32_TYPED_RELEASE_PROJECT_REF:ref},{VITE_SWTB22_RECOVERY_RELEASE_PROJECT_REF:ref},{PROD:false},{VITE_SWTB22_RECOVERY_REVIEW_UI:'true'}]) assert.equal(resolveTypedAssignmentReleaseConfig({...s,...patch}).mode,'blocked')
+ assert.equal(resolveTypedAssignmentReleaseConfig({...env,VITE_SWTB_REV05_STAGING_ONLY:'true'}).mode,'blocked')
+ assert.equal(resolveTypedAssignmentReleaseConfig(env).projectRef,ref)
+})
