@@ -32,6 +32,13 @@ export function parseTypedReleaseCapability(v,{projectRef,releaseId,contract=TYP
  return Object.freeze({state:v.state,revision:v.revision})
 }
 const controls=['ops_assignment_recovery_control_v2','ops_assignment_batch_control_v1','ops_desk_cancel_control_v1']
+const windowWrites=['ops_window_assign_v1','ops_window_extend_v1','ops_window_review_v1','ops_window_prior_work_resolve_v1']
+const windowWriteKeys=Object.freeze({
+ ops_window_assign_v1:['p_request','p_worker','p_term','p_unit','p_title','p_instructions','p_start','p_end','p_minutes','p_short_reason','p_prerequisites'],
+ ops_window_extend_v1:['p_task_id','p_expected_revision','p_new_end','p_reason','p_request_id'],
+ ops_window_review_v1:['p_entry_id','p_expected_revision','p_decision','p_approved_minutes','p_review_note','p_correction_deadline','p_request_id'],
+ ops_window_prior_work_resolve_v1:['p_task_id','p_expected_revision','p_performed_at','p_decision','p_reported_minutes','p_approved_minutes','p_extra_reason_code','p_extra_reason_text','p_evidence_ref','p_evidence_summary','p_reason','p_request_id']
+})
 const writes=['ops_assignment_recovery_write_v3','ops_assignment_batch_write_v1','ops_desk_cancel_write_v1']
 const reads=['ops_get_operations_v3','ops_get_operations_v4','ops_list_candidates','ops_get_operations_term_dashboard','ops_get_library_desk_shifts']
 const keys=['p_action','p_epoch','p_request_id']
@@ -46,6 +53,7 @@ const day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&!x.startsWith('
 // first, then recover an existing reservation. SQL remains authoritative for races.
 export function permitsTypedReleaseDispatch(capability,rpc,args,contract=TYPED_ASSIGNMENT_RELEASE_CONTRACT){
  if(!modes.includes(capability?.state)||!epoch(capability.revision))return false
+ if(windowWrites.includes(rpc))return contract===WINDOW_ASSIGNMENT_RELEASE_CONTRACT&&capability.state==='ready'&&exact(args,windowWriteKeys[rpc])&&uuid(args.p_request??args.p_request_id)
  if(controls.includes(rpc))return exact(args,keys)&&
  (args.p_action==='discover'?args.p_epoch===null&&args.p_request_id===null:
  ['cancel','acknowledge'].includes(args.p_action)&&epoch(args.p_epoch)&&uuid(args.p_request_id))
@@ -102,7 +110,7 @@ export function createTypedAssignmentReleaseRequestBoundary({env,auth,actorId,is
    current()
    const prefix=config.projectUrl+'/rest/v1/rpc/'
    const h=init?.headers,t=typeof h?.Authorization==='string'&&h.Authorization.startsWith('Bearer ')?h.Authorization.slice(7):null
-   if(typeof url!=='string'||!url.startsWith(prefix)||![...controls,...writes,...reads].includes(url.slice(prefix.length))||
+   if(typeof url!=='string'||!url.startsWith(prefix)||![...controls,...writes,...reads,...windowWrites].includes(url.slice(prefix.length))||
       init.method!=='POST'||init.redirect!=='error'||init.credentials!=='omit'||init.cache!=='no-store'||init.referrerPolicy!=='no-referrer'||
       h.apikey!==config.publishableKey||h['Content-Profile']!=='public'||h['Content-Type']!=='application/json'||h.Accept!=='application/json'||!jwt(t)||typeof init.body!=='string')throw deny()
    // Snapshot the full permitted request before asynchronous verification;

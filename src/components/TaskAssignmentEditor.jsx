@@ -3,7 +3,8 @@ import {Fragment,useEffect,useMemo,useRef,useState} from 'react'
 import JalaliDatePicker from './JalaliDatePicker'
 import {assignWorkerTask} from '../lib/operations'
 import {assignGroupTask,assignLibraryDeskShift,cancelLibraryDeskShift,getLibraryDeskShifts} from '../lib/operationsV2'
-import {assessAssignmentCapacity} from '../lib/assignmentCapacity.mjs'
+import {formatTaskSchedule} from '../lib/taskSchedule.mjs'
+import {assessAssignmentCapacity,validIsoDay} from '../lib/assignmentCapacity.mjs'
 import {LIBRARY_DESK_TEMPLATE,canDraftLibraryDeskGroup} from '../lib/libraryDeskTemplate.mjs'
 import {deskInterval,minuteClock,projectDeskCoverage,visibleDeskShifts} from '../lib/libraryDeskShifts.mjs'
 import {canonicalAssignmentPrerequisites} from '../lib/assignmentPrerequisites.mjs'
@@ -34,9 +35,12 @@ export default function TaskAssignmentEditor({workers=[],data={},defaultDate,def
  const deskCancelAllowed=typedDesk?(!receiptBlocked&&typedDesk.canStart===true):(!receiptMode&&!policyRequiresAtomic)||receiptCancelAllowed
  const Fields=receiptMode?'fieldset':Fragment
  const fieldProps=receiptMode?{disabled:receiptBlocked,style:{border:0,margin:0,padding:0,minWidth:0}}:{}
+ const windowActions=assignmentReceiptPort?.windowActions
+ const windowContext=assignmentReceiptPort?.batchWorkspace?.contextFor?.(data)
  const seed=assignmentReceiptPort?.initialPayload
- const draft=useManagerRetainedState(retentionKey,assignmentReceiptPort?.editorRevision??0,()=>({workerIds:seed?[...seed.p_worker_ids]:defaultWorkerId?[defaultWorkerId]:[],prerequisiteIds:seed?.p_prerequisites?[...seed.p_prerequisites]:[],date:seed?.p_planned_date||defaultDate||localToday(),title:seed?.p_title??'',instructions:seed?.p_instructions??'',estimate:seed?.p_estimate_minutes==null?'60':String(seed.p_estimate_minutes),taskUnit:seed?.p_unit_code??'',libraryTemplateSelected:seed?.p_kind==='desk',deskStart:seed?.p_start_minute==null?'':minuteClock(seed.p_start_minute),deskEnd:seed?.p_end_minute==null?'':minuteClock(seed.p_end_minute),reason:seed?.p_short_notice_reason??''}),!seed&&(!receiptMode||assignmentReceiptPort?.syntheticSharedOwner===true||['idle','checking'].includes(assignmentReceiptPort?.snapshot?.state)))
- const {workerIds,prerequisiteIds,date,title,instructions,estimate,taskUnit,libraryTemplateSelected,deskStart,deskEnd,reason}=draft.value
+ const draft=useManagerRetainedState(retentionKey,assignmentReceiptPort?.editorRevision??0,()=>({workerIds:seed?[...seed.p_worker_ids]:defaultWorkerId?[defaultWorkerId]:[],prerequisiteIds:seed?.p_prerequisites?[...seed.p_prerequisites]:[],date:seed?.p_planned_date||defaultDate||localToday(),title:seed?.p_title??'',instructions:seed?.p_instructions??'',estimate:seed?.p_estimate_minutes==null?'60':String(seed.p_estimate_minutes),taskUnit:seed?.p_unit_code??'',libraryTemplateSelected:seed?.p_kind==='desk',deskStart:seed?.p_start_minute==null?'':minuteClock(seed.p_start_minute),deskEnd:seed?.p_end_minute==null?'':minuteClock(seed.p_end_minute),reason:seed?.p_short_notice_reason??'',scheduleMode:'legacy_day',windowEnd:''}),!seed&&(!receiptMode||assignmentReceiptPort?.syntheticSharedOwner===true||['idle','checking'].includes(assignmentReceiptPort?.snapshot?.state)))
+ const {workerIds,prerequisiteIds,date,title,instructions,estimate,taskUnit,libraryTemplateSelected,deskStart,deskEnd,reason,scheduleMode,windowEnd}=draft.value
+ const windowMode=scheduleMode==='single_report_window'
  const field=name=>next=>draft.change(previous=>({...previous,[name]:typeof next==='function'?next(previous[name]):next}))
  const [setWorkerIds,setPrerequisiteIds,setDate,setTitle,setInstructions,setEstimate,setTaskUnit,setLibraryTemplateSelected,setDeskStart,setDeskEnd,setReason]=['workerIds','prerequisiteIds','date','title','instructions','estimate','taskUnit','libraryTemplateSelected','deskStart','deskEnd','reason'].map(field)
  const [prerequisiteSearch,setPrerequisiteSearch]=useState('')
@@ -68,7 +72,7 @@ export default function TaskAssignmentEditor({workers=[],data={},defaultDate,def
  const [committed,setCommitted]=useState(false)
  const [error,setError]=useState('')
  const [notice,setNotice]=useState('')
- useManagerDraftWarning({workerIds,date,title,instructions,estimate,taskUnit,libraryTemplateSelected,deskStart,deskEnd,reason,prerequisiteIds},!committed&&(!draft.retained||Boolean(cancelDraft)||busy||cancelBusy),Boolean(cancelDraft)||busy||cancelBusy)
+ useManagerDraftWarning({workerIds,date,title,instructions,estimate,taskUnit,libraryTemplateSelected,deskStart,deskEnd,reason,prerequisiteIds,scheduleMode,windowEnd},!committed&&(!draft.retained||Boolean(cancelDraft)||busy||cancelBusy),Boolean(cancelDraft)||busy||cancelBusy)
  const selected=workers.filter(w=>workerIds.includes(w.id)&&w.state==='active')
  const shortNotice=date<dayAfter(localToday(),2)
  const routineGroupOk=canDraftLibraryDeskGroup(taskUnit,libraryTemplateSelected,selected.length)
@@ -120,17 +124,24 @@ export default function TaskAssignmentEditor({workers=[],data={},defaultDate,def
   id:w.id,name:w.name,
   result:assessAssignmentCapacity(data,{workerId:w.id,date,estimateMinutes:Number.isInteger(estimateInt)?estimateInt:0})
  })),[data,date,estimateInt,workers,workerIds])
+ const windowValid=Boolean(windowActions?.ready&&windowContext?.term&&selected.length===1&&validIsoDay(date)&&validIsoDay(windowEnd)&&date>=windowContext.term.start_date&&windowEnd>=date&&windowEnd<=windowContext.term.end_date&&!missingPrerequisites.length)
  const issues=capacity.filter(c=>['overbooked','unavailable','not_configured','unknown'].includes(c.result.code))
  const toggle=id=>setWorkerIds(v=>v.includes(id)?v.filter(x=>x!==id):[...v,id])
  const submit=async event=>{
   event.preventDefault()
   if((!atomicMode&&prerequisiteIds.length>0)||receiptBlocked||submitLock.current||cancelLock.current||busy||committed||!Object.hasOwn(unitNames,taskUnit)||
     selected.length===0||selected.length!==workerIds.length||date<localToday()||
-    !routineGroupOk||!estimateValid||!deskCanSubmit)return
-  draft.clear()
+    (!windowMode&&!routineGroupOk)||!estimateValid||(!windowMode&&!deskCanSubmit)||windowMode&&!windowValid)return
+  if(!windowMode)draft.clear()
   submitLock.current=true
   setBusy(true);setError('');setNotice('')
   try {
+    if(windowMode){
+      await windowActions.submit('assignWindowTask',{workerId:selected[0].id,termId:windowContext.term.id,unit:taskUnit,title:title.trim(),instructions,start:date,end:windowEnd,minutes:estimateInt,shortNoticeReason:reason||null,prerequisites:canonicalAssignmentPrerequisites(prerequisiteIds)})
+      setCommitted(true);draft.clear();setNotice('واگذاری بازه‌ای ثبت شد؛ گزارش واقعی فقط پس از بررسی مدیر ساعت محسوب می‌شود.')
+      try{const r=await onSaved?.();if(r===false)throw Error('REFRESH_ONLY_FAILURE');onClose?.()}catch{setNotice('واگذاری ثبت شده است؛ فقط تازه‌سازی فهرست ناموفق بود.')}
+      return
+    }
     if(receiptMode){
       // The session above the route owns the immutable request and receipt.
       // No legacy writer, onSaved, onClose or success UI from this seam.
@@ -181,6 +192,7 @@ export default function TaskAssignmentEditor({workers=[],data={},defaultDate,def
       setNotice('واگذاری با موفقیت ثبت شد؛ فقط تازه‌سازی فهرست ناموفق بود. برای مشاهده نتیجه، صفحه را دوباره بارگذاری کنید.')
     }
   } catch(err) {
+    if(windowMode){setError(err?.code?'درخواست توسط سرور رد شد؛ تاریخ، عضویت و اطلاعات کار را بررسی کنید.':'نتیجه قطعی نیست. فهرست را بازخوانی کنید و فقط همین درخواست با همین اطلاعات را دوباره بررسی کنید.');return}
     if(receiptMode){
       setError('نتیجه مسیر آزمایشی مشخص نیست. از ثبت مجدد مستقل خودداری کنید.')
       return
@@ -243,7 +255,9 @@ export default function TaskAssignmentEditor({workers=[],data={},defaultDate,def
  }
  return <form className="ow-assignment-form" onSubmit={submit}>
   <Fields {...fieldProps}>
-  {taskUnit==='library'&&<div className="ow-library-template-panel" aria-label="قالب خدمات جاری کتابخانه">
+  {windowActions&&<label className="report-field"><span>نوع زمان‌بندی</span><select value={windowMode?'single_report_window':'legacy_day'} disabled={busy||committed} onChange={e=>{field('scheduleMode')(e.target.value);setLibraryTemplateSelected(false);if(!windowEnd)field('windowEnd')(date)}}><option value="legacy_day">کار روزمحور</option><option value="single_report_window">کار بازه‌ای مستقل (یک گزارش نهایی)</option></select></label>}
+  {windowMode&&<p className="ow-muted">این کار برای یک نفر و یک بازه مستقل است؛ زمان استاندارد برای کل کار است، نه هر روز. بازه حضور یا نوبت کتابخانه نیست.</p>}
+  {!windowMode&&taskUnit==='library'&&<div className="ow-library-template-panel" aria-label="قالب خدمات جاری کتابخانه">
     <div>
       <strong>مسئولیت ثابت کتابخانه</strong>
       <small>برای پاسخ‌گویی به مراجعان، راهنمایی جست‌وجوی دستی و ثبت موقت امانت و بازگشت کتاب</small>
@@ -270,10 +284,11 @@ export default function TaskAssignmentEditor({workers=[],data={},defaultDate,def
         {Object.entries(unitNames).map(([code,name])=><option key={code} value={code}>{name}</option>)}
       </select>
     </label>
-    <div className="report-field"><span>تاریخ اجرا (شمسی)</span>
+    <div className="report-field"><span>{windowMode?'شروع بازه (شمسی)':'تاریخ اجرا (شمسی)'}</span>
       <JalaliDatePicker value={date} min={localToday()} onChange={setDate} ariaLabel="تاریخ اجرای کار"/>
     </div>
-    {!libraryTemplateSelected&&<label className="report-field ow-estimate-input"><span>زمان استاندارد هر نفر (دقیقه)</span>
+    {windowMode&&<div className="report-field"><span>پایان بازه (شمسی)</span><JalaliDatePicker value={windowEnd} min={date} max={windowContext?.term?.end_date} onChange={field('windowEnd')} ariaLabel="پایان بازه کار"/></div>}
+    {!libraryTemplateSelected&&<label className="report-field ow-estimate-input"><span>{windowMode?'زمان استاندارد کل کار (دقیقه)':'زمان استاندارد هر نفر (دقیقه)'}</span>
       <input type="number" required min="1" max="1440" value={estimate}
         onChange={e=>setEstimate(e.target.value)}/>
     </label>}
@@ -289,7 +304,7 @@ export default function TaskAssignmentEditor({workers=[],data={},defaultDate,def
    <label className="report-field"><span>جست‌وجوی وظایف بارگذاری‌شده</span><input type="search" value={prerequisiteSearch} onChange={e=>setPrerequisiteSearch(e.target.value)} disabled={busy}/></label>
    <fieldset className="ow-prerequisite-options" disabled={busy||committed||receiptBlocked}>
     <legend>انتخاب پیش‌نیازها (حداکثر ۲۰)</legend>
-    {prerequisiteOptions.map(([id,t])=><label key={id}><input type="checkbox" checked={prerequisiteIds.includes(id)} disabled={!prerequisiteIds.includes(id)&&prerequisiteIds.length>=20} onChange={()=>togglePrerequisite(id)}/><span>{t.title} · {t.planned_date||'—'} · {workers.find(w=>w.id===t.worker_id)?.name||'دانشجوکار'}{t.state==='completed'?' · تکمیل‌شده':t.state==='cancelled'?' · لغوشده':''}</span></label>)}
+    {prerequisiteOptions.map(([id,t])=><label key={id}><input type="checkbox" checked={prerequisiteIds.includes(id)} disabled={!prerequisiteIds.includes(id)&&prerequisiteIds.length>=20} onChange={()=>togglePrerequisite(id)}/><span>{t.title} · {formatTaskSchedule(t)} · {workers.find(w=>w.id===t.worker_id)?.name||'دانشجوکار'}{t.state==='completed'?' · تکمیل‌شده':t.state==='cancelled'?' · لغوشده':''}</span></label>)}
     {missingPrerequisites.map(id=><label key={id}><input type="checkbox" checked onChange={()=>togglePrerequisite(id)}/><span>پیش‌نیاز انتخاب‌شده خارج از فهرست فعلی · {id}</span></label>)}
     {!prerequisiteOptions.length&&!missingPrerequisites.length&&<p>وظیفه‌ای در فهرست بارگذاری‌شده یافت نشد.</p>}
    </fieldset>
@@ -383,7 +398,7 @@ export default function TaskAssignmentEditor({workers=[],data={},defaultDate,def
     این قالب تنها برای حداکثر دو نفر در یک نوبتِ مسئولیت جاری کتابخانه قابل واگذاری است.
     برای نفرات بیشتر، کار مستقل و مشخص جداگانه تعریف کنید. هم‌پوشانی با سایر واگذاری‌ها فعلاً باید دستی کنترل شود.
   </div>}
-  {issues.length>0&&<div className="ow-capacity-warning" role="status">
+  {!windowMode&&issues.length>0&&<div className="ow-capacity-warning" role="status">
     {issues.map(c=><p key={c.id}>
       {selected.length>1&&<b>{c.name}: </b>}
       {c.result.code==='overbooked'
@@ -396,7 +411,7 @@ export default function TaskAssignmentEditor({workers=[],data={},defaultDate,def
       {c.result.exception&&<small>محاسبه بر اساس تغییر موقت همین روز است.</small>}
     </p>)}
   </div>}
-  {selected.length>0&&<details className="ow-context-help">
+  {!windowMode&&selected.length>0&&<details className="ow-context-help">
     <summary>ظرفیت نفرات انتخابی · {fa.format(selected.length)} نفر</summary>
     <div className="ow-capacity-preview">
       {capacity.map(c=><div key={c.id}>
@@ -416,8 +431,8 @@ export default function TaskAssignmentEditor({workers=[],data={},defaultDate,def
     {(onClose||onCancel)&&<button type="button" className="report-btn report-btn--light"
       onClick={onCancel||onClose}>انصراف</button>}
     <button type="submit" className="report-btn report-btn--primary"
-      disabled={(!atomicMode&&prerequisiteIds.length>0)||receiptBlocked||busy||cancelBusy||committed||!Object.hasOwn(unitNames,taskUnit)||!selected.length||selected.length!==workerIds.length||date<localToday()||!routineGroupOk||!estimateValid||!deskCanSubmit}>
-      {busy?([2,3].includes(assignmentReceiptPort?.version)?'در حال بررسی…':'در حال ثبت…'):[2,3].includes(assignmentReceiptPort?.version)&&assignmentReceiptPort.manualReserve===true?'آماده‌سازی واگذاری':selected.length>1?'واگذاری گروهی':'واگذاری کار'}
+      disabled={(!atomicMode&&prerequisiteIds.length>0)||receiptBlocked||busy||cancelBusy||committed||!Object.hasOwn(unitNames,taskUnit)||!selected.length||selected.length!==workerIds.length||date<localToday()||(!windowMode&&!routineGroupOk)||!estimateValid||(!windowMode&&!deskCanSubmit)||windowMode&&!windowValid}>
+      {busy?([2,3].includes(assignmentReceiptPort?.version)?'در حال بررسی…':'در حال ثبت…'):[2,3].includes(assignmentReceiptPort?.version)&&assignmentReceiptPort.manualReserve===true?'آماده‌سازی واگذاری':windowMode?'واگذاری کار بازه‌ای':selected.length>1?'واگذاری گروهی':'واگذاری کار'}
     </button>
   </div>
  </form>

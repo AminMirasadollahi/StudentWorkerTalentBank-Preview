@@ -35,6 +35,7 @@ import {useUnifiedPeerCalendar} from './lib/useUnifiedPeerCalendar.js'
 import { projectDayPresence } from './lib/presenceDayProjection.mjs'
 import {presenceReviewTiming} from './lib/presenceReviewTiming.mjs'
 import TaskAssignmentEditor from './components/TaskAssignmentEditor'
+import WindowManagerTaskActions from './components/WindowManagerTaskActions.jsx'
 import TaskPrerequisiteEditor from './components/TaskPrerequisiteEditor.jsx'
 import TeamScheduleOverview from './components/TeamScheduleOverview'
 import TermBudgetPanel from './components/TermBudgetPanel'
@@ -831,9 +832,12 @@ function ScheduleEditor({workerId,onSaved,data,onPlanAssignment,initialDate='',s
     </div>
   </div>
 }
-function ApprovalCard({entry,task,worker,onDone,focused=false}) {
+function ApprovalCard({entry,task,worker,onDone,focused=false,windowActions=null}) {
   const standard=Number(task?.estimate_minutes ?? entry.reported_minutes)
   const missingTask=!task
+  const windowTask=task?.schedule_kind==='single_report_window'
+  const windowBlocked=windowTask&&!windowActions?.ready
+  const [correctionDeadline,setCorrectionDeadline]=useState('')
   const requested=Number(entry.reported_minutes)
   const asksExtra=requested>standard
   const [approved,setApproved]=useState(String(Math.min(standard,requested)))
@@ -846,11 +850,12 @@ function ApprovalCard({entry,task,worker,onDone,focused=false}) {
   const approvalNeedsReason=Number(approved)!==requested || Number(approved)>standard
   const act=async decision=>{
     // Prevent rapid double clicks before React can commit disabled=true.
-    if(decisionLock.current)return
+    if(decisionLock.current||windowBlocked||windowTask&&decision==='changes_requested'&&!correctionDeadline)return
     decisionLock.current=true
     setBusy(true);setError('');setNotice('')
     try{
-      await reviewWorkerTime({entryId:entry.id,decision,approvedMinutes:approved,note})
+      if(windowTask)await windowActions.submit('reviewWindowReport',{entryId:entry.id,revision:task.window_revision,decision,approvedMinutes:decision==='approved'?Number(approved):null,note:note.trim()||null,correctionDeadline:decision==='changes_requested'?correctionDeadline:null})
+      else await reviewWorkerTime({entryId:entry.id,decision,approvedMinutes:approved,note})
       setCommitted(true)
       setNotice('تصمیم در سرور ثبت شد؛ در حال دریافت فهرست تازه…')
       // A post-commit refresh failure is NOT a failed server decision.
@@ -862,7 +867,7 @@ function ApprovalCard({entry,task,worker,onDone,focused=false}) {
       }
     }catch(e){
       decisionLock.current=false
-      setError(readableError(e))
+      setError(windowTask?(e?.code?'تصمیم توسط سرور رد شد. اطلاعات را بررسی کنید.':'نتیجه قطعی نیست؛ ابتدا فهرست را بازخوانی کنید و با همان اطلاعات اقدام کنید.'):readableError(e))
     }finally{setBusy(false)}
   }
   const Detail=focused?'div':'details'
@@ -891,14 +896,15 @@ function ApprovalCard({entry,task,worker,onDone,focused=false}) {
         <input maxLength={1000} value={note} onChange={e=>setNote(e.target.value)}/>
       </label>
     </div>
+    {windowTask&&<label className="report-field"><span>مهلت اصلاح (فقط برای درخواست اصلاح)</span><JalaliDatePicker value={correctionDeadline} min={today()} onChange={setCorrectionDeadline} ariaLabel="مهلت اصلاح گزارش" disabled={windowBlocked||busy||committed}/></label>}
     <div className="ow-actions">
       <button className="report-btn report-btn--primary" type="button"
-        disabled={busy||committed||missingTask||approved===''||!Number.isInteger(Number(approved))||Number(approved)<0||Number(approved)>requested||(approvalNeedsReason&&!note.trim())}
+        disabled={busy||committed||missingTask||windowBlocked||approved===''||!Number.isInteger(Number(approved))||Number(approved)<0||Number(approved)>requested||(approvalNeedsReason&&!note.trim())}
         onClick={()=>act('approved')}>تأیید ساعت</button>
       <button className="report-btn report-btn--light" type="button"
-        disabled={busy||committed||missingTask||!note.trim()} onClick={()=>act('changes_requested')}>نیازمند اصلاح</button>
+        disabled={busy||committed||missingTask||windowBlocked||!note.trim()||windowTask&&(!correctionDeadline||note.trim().length>500)} onClick={()=>act('changes_requested')}>نیازمند اصلاح</button>
       <button className="report-btn report-btn--light" type="button"
-        disabled={busy||committed||missingTask||!note.trim()} onClick={()=>act('rejected')}>رد گزارش</button>
+        disabled={busy||committed||missingTask||windowBlocked||!note.trim()} onClick={()=>act('rejected')}>رد گزارش</button>
     </div>
     {notice&&<p role="status" className="ow-muted">{notice}</p>}
     {error&&<div className="report-alert report-alert--error" role="alert">{error}</div>}
@@ -1041,7 +1047,7 @@ function ProfileChangeReview({request,worker,onDone}) {
  </article>
 }
 function ManagerWorkerProfile({data,selectedId,onChange,onDone,focusedReview=false,
-  loadOriginalCandidates,loading=false}) {
+  loadOriginalCandidates,loading=false,windowActions=null}) {
   const workers=data.workers||[]
   const [query,setQuery]=useState('')
   const [originalSnapshot,setOriginalSnapshot]=useState(null)
@@ -1141,14 +1147,14 @@ function ManagerWorkerProfile({data,selectedId,onChange,onDone,focusedReview=fal
          renderReview={item=>item.kind==='profile'
           ?<ProfileChangeReview key={item.key} request={item.request} worker={selected}
             onDone={onDone}/>
-          :<ApprovalCard key={item.key} entry={item.entry} worker={selected}
+          :<ApprovalCard windowActions={windowActions} key={item.key} entry={item.entry} worker={selected}
             task={item.task} onDone={onDone} focused/>}/>
        </div>:<details open className="ow-profile-fold">
         <summary>نیازمند رسیدگی · {n(changeQueue.length+timeQueue.length)}</summary>
         <div className="ow-profile-action-list">
           {changeQueue.map(r=><ProfileChangeReview key={r.id} request={r}
             worker={selected} onDone={onDone}/>)}
-          {timeQueue.map(e=><ApprovalCard key={e.id} entry={e}
+          {timeQueue.map(e=><ApprovalCard windowActions={windowActions} key={e.id} entry={e}
             worker={selected} task={taskById.get(e.task_id)} onDone={onDone}/>)}
         </div>
       </details>)}
@@ -1523,7 +1529,7 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
       renderOtherReview={item=>item.kind==='profile'
         ?<ProfileChangeReview key={item.key} request={item.request}
           worker={item.worker} onDone={refresh}/>
-        :<ApprovalCard key={item.key} entry={item.entry} task={item.task}
+        :<ApprovalCard windowActions={assignmentReceiptPort?.windowActions} key={item.key} entry={item.entry} task={item.task}
           worker={item.worker} focused onDone={refresh}/>}
       onCreateTask={()=>{setView('tasks');if(focusedTasks&&!loading&&active.length>0)setTaskEditorOpen(true)}}
       onEffectiveChange={refresh}/>}
@@ -1541,12 +1547,12 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
        renderReview={item=>item.kind==='profile'
         ?<ProfileChangeReview key={item.key} request={item.request}
           worker={item.worker} onDone={refresh}/>
-        :<ApprovalCard key={item.key} entry={item.entry} task={item.task}
+        :<ApprovalCard windowActions={assignmentReceiptPort?.windowActions} key={item.key} entry={item.entry} task={item.task}
           worker={item.worker} focused onDone={refresh}/>}/>
        :<div className="ow-inbox-items">
         {pendingProfileChanges.map(r=><ProfileChangeReview key={r.id} request={r}
           worker={workers.find(w=>w.id===r.worker_id)} onDone={refresh}/>)}
-        {pending.map(e=><ApprovalCard key={e.id} entry={e}
+        {pending.map(e=><ApprovalCard windowActions={assignmentReceiptPort?.windowActions} key={e.id} entry={e}
           task={taskById.get(e.task_id)} worker={workers.find(w=>w.id===e.worker_id)}
           onDone={refresh}/>)}
       </div>}
@@ -1632,11 +1638,12 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
                 <summary>جزئیات</summary>
                 <p className="ow-muted">{detail.step===null?'وضعیت لغوشده یا نامشخص':`مرحله ${n(detail.step)} از ۴ · ${detail.label}`}
                   {' · '}{n(detail.reportCount)} گزارش ثبت‌شده</p>
-                {workerPolicyReleaseEnabled&&<button type="button" className="report-btn report-btn--light" aria-expanded={prerequisiteTaskId===t.id}
+                {workerPolicyReleaseEnabled&&t.schedule_kind!=='single_report_window'&&<button type="button" className="report-btn report-btn--light" aria-expanded={prerequisiteTaskId===t.id}
                   onClick={()=>setPrerequisiteTaskId(prev=>prev===t.id?null:t.id)}>پیش‌نیازهای این وظیفه</button>}
-                {workerPolicyReleaseEnabled&&prerequisiteTaskId===t.id&&<TaskPrerequisiteEditor key={t.id} task={t} tasks={allTasks}
+                {workerPolicyReleaseEnabled&&t.schedule_kind!=='single_report_window'&&prerequisiteTaskId===t.id&&<TaskPrerequisiteEditor key={t.id} task={t} tasks={allTasks}
                   workerLabel={id=>label(id,workers)} formatDate={pretty}
                   read={unifiedPeerApi.getTaskPrerequisites} write={unifiedPeerApi.setTaskPrerequisites}/>}
+                {t.schedule_kind==='single_report_window'&&<WindowManagerTaskActions task={t} reports={reportByTask.get(t.id)||[]} actions={assignmentReceiptPort?.windowActions} onSaved={refresh} />}
               </details>
               {t.short_notice&&<p className="ow-warning">واگذاری کوتاه‌مدت: {t.short_notice_reason}</p>}
             </article>
@@ -1706,10 +1713,10 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
       {focusedReview?<FocusedReviewQueue items={approvalReviewItems.slice(0,approvalsShown)}
         label="صف بررسی گزارش‌های ساعت"
         emptyText={pending.length?'گزارشی مطابق فیلتر انتخاب‌شده وجود ندارد.':'گزارشی منتظر بررسی نیست.'}
-        renderReview={item=><ApprovalCard key={item.key} entry={item.entry}
+        renderReview={item=><ApprovalCard windowActions={assignmentReceiptPort?.windowActions} key={item.key} entry={item.entry}
          task={item.task} worker={item.worker} onDone={refresh} focused/>}/>
        :<div className="ow-list ow-approval-results">
-        {visibleApprovals.slice(0,approvalsShown).map(e=><ApprovalCard key={e.id} entry={e}
+        {visibleApprovals.slice(0,approvalsShown).map(e=><ApprovalCard windowActions={assignmentReceiptPort?.windowActions} key={e.id} entry={e}
           task={taskById.get(e.task_id)}
           worker={workers.find(w=>w.id===e.worker_id)} onDone={refresh}/>)}
         {!visibleApprovals.length&&<p className="ow-muted">
@@ -1752,7 +1759,7 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
 
     </section>}
 
-    {view==='profiles'&&<ManagerWorkerProfile data={data} selectedId={profileWorkerId}
+    {view==='profiles'&&<ManagerWorkerProfile windowActions={assignmentReceiptPort?.windowActions} data={data} selectedId={profileWorkerId}
       onChange={setProfileWorkerId} onDone={refresh} focusedReview={focusedReview}
       loading={loading} loadOriginalCandidates={loadOriginalCandidates}/>} 
     {assignmentDialogDate&&<dialog ref={assignmentDialogRef} className="ow-assignment-dialog"
@@ -2148,8 +2155,9 @@ function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false
         reviewCycle,clientSubmissionId:keyRef.current,
         submissionPayload:savedPayload,
       })
+      const sendLegacy=()=>submitMyTime({...savedPayload,clientSubmissionId:keyRef.current})
       void perform(
-        ()=>windowTask?(savedPayload.grantId?unifiedPeerApi.submitWindowCorrection({...savedPayload,clientSubmissionId:keyRef.current}):unifiedPeerApi.submitWindowReport({...savedPayload,clientSubmissionId:keyRef.current})):submitMyTime({...savedPayload,clientSubmissionId:keyRef.current}),
+        windowTask?()=>(savedPayload.grantId?unifiedPeerApi.submitWindowCorrection({...savedPayload,clientSubmissionId:keyRef.current}):unifiedPeerApi.submitWindowReport({...savedPayload,clientSubmissionId:keyRef.current})):sendLegacy,
         'report')
     }}>
       <div className="ow-fields ow-fields--two">

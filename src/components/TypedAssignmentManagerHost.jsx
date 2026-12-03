@@ -4,6 +4,7 @@ import React,{useLayoutEffect,useRef,useState} from 'react'
 import {captureDeskCancellationTarget} from '../lib/deskCancellationObservation.mjs'
 import {createWorkPoolRouteFence} from '../lib/workPoolRouteFence.mjs'
 import {createDayBatchWorkspaceReadGate} from '../lib/dayBatchWorkspaceRead.mjs'
+import {performWindowManagerAction} from '../lib/windowManagerAttempt.mjs'
 import {ManagerDraftContext,createManagerDraftGuard} from '../lib/managerDraftGuard.mjs'
 const denied={state:'checking',canStart:false,canDiscover:false}
 const fa=n=>Number(n).toLocaleString('fa-IR')
@@ -206,7 +207,15 @@ export default function TypedAssignmentManagerHost({fixture,ownerFactory,portMod
   if(frozen&&!(portMode==='typed-release'&&i.retainView&&!i.terminal))return portMode==='typed-release'?accessPanel:panel
   const scopedRead=(method,ticket)=>fixture[method](()=>active(i)&&i.verified&&!parentChecking.current&&document.visibilityState==='visible'&&document.hasFocus()&&ticket?.isCurrent?.()===true)
   const stageReads=(fixture.mode==='staging-review'||portMode==='typed-release')?{readWork:ticket=>scopedRead('readWork',ticket),readCandidates:ticket=>scopedRead('readCandidates',ticket)}:{}
-  const port={...legacyPort,...stageReads,panel:frozen?null:panel,readScopeOwner:i.readScopeOwner,beginScopedRead:beginWorkspaceRead,workspaceReadRevision:i.workspaceReadRevision,managerDraftGuard:i.drafts,workPoolRouteFence:i.workPoolRouteFence,
+  const windowActions=typeof fixture.windowActions==='function'?Object.freeze({ready:allow&&snap.releaseCapability==='ready',actorId:fixture.actorId,
+   submit:async(method,payload)=>{
+    if(!allow||i.uiBusy||!deskLive()||snap.releaseCapability!=='ready')throw Error('WINDOW_ACTION_BLOCKED')
+    if(method==='assignWindowTask'&&(!context||payload.termId!==context.term.id))throw Error('WINDOW_ACTION_BLOCKED')
+    i.uiBusy=true;redraw(i)
+    try{return await performWindowManagerAction({actorId:fixture.actorId,method,payload,storage:globalThis.sessionStorage,crypto:globalThis.crypto,dispatch:args=>fixture.windowActions(method,args,deskLive)})}
+    finally{if(active(i)){i.uiBusy=false;redraw(i)}}
+   }}):null
+  const port={...legacyPort,...stageReads,windowActions,panel:frozen?null:panel,readScopeOwner:i.readScopeOwner,beginScopedRead:beginWorkspaceRead,workspaceReadRevision:i.workspaceReadRevision,managerDraftGuard:i.drafts,workPoolRouteFence:i.workPoolRouteFence,
    batchWorkspace:{mode:portMode,contextFor:data=>active(i)&&i.verified&&!parentChecking.current?i.readGate.contextFor(data):null,port:batchPort}}
   if(portMode==='typed-release')return <>
    {frozen&&accessPanel}
