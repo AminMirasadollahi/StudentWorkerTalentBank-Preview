@@ -1,9 +1,17 @@
 // Explicit review or operational candidate configuration. Both opt-ins default OFF.
 const PRODUCTION_REF='pmwxryavkrjcdobwkryw'
+const STAGING_REF='zfwiurpbwoplidavnnyh'
 export function resolveRecoveryReviewConfig(env){
  const review=env?.VITE_SWTB22_RECOVERY_REVIEW_UI==='true'
  const release=env?.VITE_SWTB22_RECOVERY_RELEASE_UI==='true'
  const atomic=env?.VITE_SWTB23_WORKER_POLICY_RELEASE==='true'
+ const stageFlag=env?.VITE_SWTB_REV05_STAGING_ONLY
+ if(stageFlag!==undefined&&stageFlag!=='false'&&stageFlag!=='true')return Object.freeze({mode:'blocked'})
+ if(stageFlag==='true'){
+  const url=env.VITE_SUPABASE_URL,key=env.VITE_SUPABASE_PUBLISHABLE_KEY
+  if(review||!release||!atomic||env.VITE_SWTB_REV05_WINDOW_RELEASE!=='true'||env.VITE_SWTB32_TYPED_ASSIGNMENT_RELEASE!=='true'||env.VITE_SWTB22_RECOVERY_RELEASE_PROJECT_REF!==STAGING_REF||env.VITE_SWTB32_TYPED_RELEASE_PROJECT_REF!==STAGING_REF||url!=='https://'+STAGING_REF+'.supabase.co'||typeof key!=='string'||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key))return Object.freeze({mode:'blocked'})
+  return Object.freeze({mode:'release',version:3,projectUrl:url,publishableKey:key})
+ }
  // The strict policy release must never expose a legacy assignment writer.
  if(!review&&!release)return Object.freeze({mode:atomic?'blocked':'off'})
  const blocked=()=>Object.freeze({mode:'blocked'})
