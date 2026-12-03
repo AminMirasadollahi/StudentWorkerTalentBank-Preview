@@ -1,6 +1,7 @@
 // Isolated versioned operations API, intentionally not wired into public applicant intake.
 // Requires independently reviewed private Supabase v2 migrations before deployment.
 import {opsClient} from './operations'
+import {createWindowOperationsApi} from './windowOperationsApi.mjs'
 import {assertLegacyAssignmentAllowed} from './recoveryReviewLifecycle.mjs'
 function dataOrThrow({data,error}) {
  if(error)throw error
@@ -177,3 +178,6 @@ export const claimUnifiedWorkShare=({opportunityId,requestId,date,minutes})=>
   p_opportunity_id:opportunityId,p_request_id:requestId,
   p_selected_work_date:date,p_minutes:Number(minutes),
  })
+
+// Review-only V4 adapters, not an activation or fallback.
+export const {getAdminWorkV4,getMyWorkV4,getWindowReleaseStatus,assignWindowTask,startWindowTask,submitWindowReport,submitWindowCorrection,extendWindowTask,reviewWindowReport,resolveWindowPriorWork}=createWindowOperationsApi(rpc)

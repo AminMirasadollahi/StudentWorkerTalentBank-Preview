@@ -1,6 +1,6 @@
 // Explicit release-only scoped reads. No import of the DEV staging adapter.
-import {resolveTypedAssignmentReleaseConfig,createTypedAssignmentReleaseRequestBoundary} from './typedAssignmentReleaseAdmission.mjs'
-import {validWorkspaceWorkRead} from './dayBatchWorkspaceRead.mjs'
+import {resolveTypedAssignmentReleaseConfig,createTypedAssignmentReleaseRequestBoundary,WINDOW_ASSIGNMENT_RELEASE_CONTRACT} from './typedAssignmentReleaseAdmission.mjs'
+import {validWorkspaceWorkRead,validWindowWorkspaceWorkRead} from './dayBatchWorkspaceRead.mjs'
 import {validIsoDay} from './assignmentCapacity.mjs'
 const denied=()=>Error('TYPED_RELEASE_MANAGER_READ_BLOCKED')
 export function createTypedAssignmentReleaseManagerFixture({env,auth,actorId,fetchImpl,makeId,today}){
@@ -18,7 +18,7 @@ export function createTypedAssignmentReleaseManagerFixture({env,auth,actorId,fet
   }catch{throw denied()}
  }
  return Object.freeze({mode:'typed-release',env,actorId,auth,fetchImpl,makeId,today,durableDeskCancel:true,
-  readWork:current=>read('ops_get_operations_v3',{},current,validWorkspaceWorkRead),
+  readWork:current=>config.contract===WINDOW_ASSIGNMENT_RELEASE_CONTRACT?read('ops_get_operations_v4',{},current,validWindowWorkspaceWorkRead):read('ops_get_operations_v3',{},current,validWorkspaceWorkRead),
   readCandidates:current=>read('ops_list_candidates',{},current,Array.isArray),
   readTerm:current=>read('ops_get_operations_term_dashboard',{p_term_id:null,p_unit_code:null,p_worker_id:null},current,v=>v?.ok===true&&Array.isArray(v.terms)),
   readDeskShifts:(day,current)=>{if(!validIsoDay(day)||day.startsWith('0000-'))return Promise.reject(denied());return read('ops_get_library_desk_shifts',{p_from:day,p_to:day},current,v=>v?.ok===true&&v.from===day&&v.to===day&&Array.isArray(v.shifts))}

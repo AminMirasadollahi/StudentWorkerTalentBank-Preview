@@ -5,6 +5,7 @@ import {WorkerGuideWelcome,WorkerGuideSpotlight} from './WorkerGuide.jsx'
 import {workerGuideStorageKey,workerGuideSessionStorageKey,shouldAutoOfferWorkerGuide,suppressWorkerGuideAutoOffers} from './lib/workerGuide.mjs'
 import { trapModalTab } from './lib/dialogFocusTrap.mjs'
 import { readWorkerPolicySnapshot } from './lib/workerPolicySnapshot.mjs'
+import {taskSchedule,taskScheduleIntersects,taskScheduleSortKey,formatTaskSchedule} from './lib/taskSchedule.mjs'
 import {workerReportContract,workerCorrection,initialWorkerReport,reportInputAllowed,reportDateAllowed,latestWorkerReport,workerPrerequisiteStatus} from './lib/workerReportContract.mjs'
 import {canonicalPresencePayload,createPresenceAttemptLedger,interpretPresenceReceipt,workerPresenceItems,managerPresenceItems} from './lib/presenceChanges.mjs'
 import {requestPresenceChange,listPresenceChanges} from './lib/presenceChangesApi.js'
@@ -690,7 +691,7 @@ function ScheduleEditor({workerId,onSaved,data,onPlanAssignment,initialDate='',s
           const daily=projectDayPresence(calendarData,workerId,day.date)
           const hasException=['replacement','unavailable'].includes(daily.kind)
           const tasks=(calendarData.tasks||[]).filter(t=>t.worker_id===workerId
-            &&t.planned_date===day.date&&t.state!=='cancelled')
+            &&taskScheduleIntersects(t,day.date,day.date)&&t.state!=='cancelled')
           const timings=daily.windows.map(w=>w.start+'–'+w.end).join('، ')
           const heading=daily.kind==='unavailable'?'عدم حضور':
             daily.kind==='replacement'?'تغییر موقت':'برنامه ثابت'
@@ -715,7 +716,7 @@ function ScheduleEditor({workerId,onSaved,data,onPlanAssignment,initialDate='',s
               className="ow-unified-peer-month-count">
               {n(peerMonthCounts.get(day.date))} همکار دارای برنامه
             </small>}
-            {tasks.slice(0,2).map(t=><small className="ow-day-task" key={t.id} title={t.title}>{t.title}</small>)}
+            {tasks.slice(0,2).map(t=><small className="ow-day-task" key={t.id} title={t.title}>{t.schedule_kind==='single_report_window'?'بازه: ':''}{t.title}</small>)}
             {tasks.length>2&&<small className="ow-task-count">+{n(tasks.length-2)} کار</small>}
           </button>
         })}
@@ -764,9 +765,9 @@ function ScheduleEditor({workerId,onSaved,data,onPlanAssignment,initialDate='',s
               'برنامه فعلی: '+current.windows.map(w=>w.start+'–'+w.end).join('، ')
           })()}
         </p>
-        {(calendarData.tasks||[]).some(t=>t.worker_id===workerId&&t.planned_date===selectedDate)&&
+        {(calendarData.tasks||[]).some(t=>t.worker_id===workerId&&taskScheduleIntersects(t,selectedDate,selectedDate))&&
           <div className="ow-selected-day-tasks"><b>کارهای این تاریخ</b>
-            {(calendarData.tasks||[]).filter(t=>t.worker_id===workerId&&t.planned_date===selectedDate)
+            {(calendarData.tasks||[]).filter(t=>t.worker_id===workerId&&taskScheduleIntersects(t,selectedDate,selectedDate))
               .map(t=><div key={t.id}><strong>{t.title}</strong>
                 <small>{stateLabels[t.state]||t.state} · {minutes(t.estimate_minutes)}</small></div>)}
           </div>}
@@ -909,7 +910,7 @@ async function exportOpsExcelLegacy(data, filteredToOneWorker=false) {
   const sh=wb.addWorksheet('کارها و ساعات',{views:[{rightToLeft:true}]})
   sh.columns=[
     {header:'دانشجوکار',key:'name',width:25},{header:'واحد',key:'unit',width:20},
-    {header:'عنوان کار',key:'task',width:34},{header:'تاریخ فعالیت',key:'date',width:21},
+    {header:'عنوان کار',key:'task',width:34},{header:'تاریخ واقعی یا برنامه (بدون گزارش)',key:'date',width:21},
     {header:'زمان برآوردی (دقیقه)',key:'estimate',width:24},
     {header:'زمان درخواستی (دقیقه)',key:'reported',width:25},
     {header:'زمان تأییدشده (دقیقه)',key:'approved',width:25},
@@ -922,10 +923,10 @@ async function exportOpsExcelLegacy(data, filteredToOneWorker=false) {
     const worker=data.workers?.find(w=>w.id===task.worker_id)
     const entries=(data.time_entries||[]).filter(e=>e.task_id===task.id)
     if(!entries.length) sh.addRow({name:worker?.name||'',unit:unitLabels[task.unit],
-      task:task.title,date:pretty(task.planned_date),estimate:task.estimate_minutes,review:'بدون گزارش'})
+      task:task.title,date:formatTaskSchedule(task,pretty),estimate:task.estimate_minutes,review:'بدون گزارش'})
     for(const entry of entries) sh.addRow({
       name:worker?.name||'',unit:unitLabels[task.unit],task:task.title,
-      date:pretty(entry.work_date||task.planned_date),estimate:task.estimate_minutes,
+      date:entry.work_date?pretty(entry.work_date):(task.schedule_kind==='single_report_window'?'نامشخص':formatTaskSchedule(task,pretty)),estimate:task.estimate_minutes,
       reported:entry.reported_minutes,
       approved:entry.review_state==='approved'?entry.approved_minutes:'',
       review:reviewLabels[entry.review_state] || entry.review_state,
@@ -1111,13 +1112,13 @@ function ManagerWorkerProfile({data,selectedId,onChange,onDone,focusedReview=fal
       </div>
       <details className="ow-profile-fold"><summary>کارهای در جریان · {n(ongoing.length)}</summary>
         <div className="ow-profile-mini-list">
-          {ongoing.map(t=><div key={t.id}><b>{t.title}</b><small>{pretty(t.planned_date)} · {stateLabels[t.state]||t.state}</small></div>)}
+          {ongoing.map(t=><div key={t.id}><b>{t.title}</b><small>{formatTaskSchedule(t,pretty)} · {stateLabels[t.state]||t.state}</small></div>)}
           {!ongoing.length&&<p className="ow-muted">کاری در جریان نیست.</p>}
         </div>
       </details>
       <details className="ow-profile-fold"><summary>کارهای تکمیل‌شده · {n(completed.length)}</summary>
         <div className="ow-profile-mini-list">
-          {completed.map(t=><div key={t.id}><b>{t.title}</b><small>{pretty(t.planned_date)}</small></div>)}
+          {completed.map(t=><div key={t.id}><b>{t.title}</b><small>{formatTaskSchedule(t,pretty)}</small></div>)}
           {!completed.length&&<p className="ow-muted">کاری تکمیل نشده است.</p>}
         </div>
       </details>
@@ -1407,7 +1408,7 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
     reportByTask.get(entry.task_id).push(entry)
   }
   const taskById=new Map(allTasks.map(task=>[task.id,task]))
-  const todayTasks=(data.tasks||[]).filter(t=>t.planned_date===today()&&t.state!=='cancelled')
+  const todayTasks=(data.tasks||[]).filter(t=>taskScheduleIntersects(t,today(),today())&&t.state!=='cancelled')
   const pending=(data.time_entries||[]).filter(e=>e.review_state==='submitted')
   const pendingProfileChanges=(data.profile_requests||[]).filter(r=>r.review_state==='pending')
   const focusedReview=hideSectionTabs&&focusDecisionsUIEnabled
@@ -1621,7 +1622,7 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
               <div className="ow-item-header"><strong>{t.title}</strong>
                 <span className="ow-status">{detail.label}</span>
               </div>
-              <small>{label(t.worker_id,workers)} · واحد کار: {unitLabels[t.unit]||t.unit||'نامشخص'} · {pretty(t.planned_date)} · زمان استاندارد: {minutes(t.estimate_minutes)}</small>
+              <small>{label(t.worker_id,workers)} · واحد کار: {unitLabels[t.unit]||t.unit||'نامشخص'} · {formatTaskSchedule(t,pretty)} · زمان استاندارد: {minutes(t.estimate_minutes)}</small>
               {(detail.waitingCount>0||detail.approvedMinutes>0)&&<div className="ow-task-progress">
                 {detail.waitingCount>0&&<span>{n(detail.waitingCount)} گزارش منتظر تأیید</span>}
                 {detail.approvedMinutes>0&&<span>زمان تأییدشده: {exactDuration(detail.approvedMinutes)}</span>}
@@ -1931,7 +1932,7 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
               <span className="ow-status">{stateLabels[task.state]||task.state}</span>
             </div>
             <small>{label(task.worker_id,workers)} · {unitLabels[task.unit]||task.unit||'واحد نامشخص'}
-              {' · '}برنامه: {pretty(task.planned_date)} · برآورد: {minutes(task.estimate_minutes)}</small>
+              {' · '}برنامه: {formatTaskSchedule(task,pretty)} · برآورد: {minutes(task.estimate_minutes)}</small>
           </article>)}
         </div>
         {focusedHistory&&historyWithoutReport.length>historyUnreportedShown&&
@@ -2075,7 +2076,7 @@ function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false
       <div className="ow-item-header"><strong>{task.title}</strong>
         <span className="ow-status">{stateLabels[task.state]||'وضعیت نامشخص'}</span>
       </div>
-      <small>واحد فعالیت: {unitLabels[task.unit]||task.unit||'نامشخص'} · {pretty(task.planned_date)} · زمان استاندارد: {minutes(standard)}</small>
+      <small>واحد فعالیت: {unitLabels[task.unit]||task.unit||'نامشخص'} · {formatTaskSchedule(task,pretty)} · زمان استاندارد: {minutes(standard)}</small>
       {task.collaborators?.length>0&&<small className="ow-task-collaborators">
         با همکاری: {task.collaborators.map(x=>x.name).join('، ')}
       </small>}
@@ -2106,7 +2107,7 @@ function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false
               id={`ow-worker-report-heading-${task.id}`}>
               {task.state==='needs_changes'?'اصلاح و ارسال گزارش':'ثبت انجام کار'}
             </h3>
-            <p className="ow-muted">{task.title} · {unitLabels[task.unit]||task.unit||'واحد کار نامشخص'} · تاریخ برنامه‌ریزی: {pretty(task.planned_date)}</p>
+            <p className="ow-muted">{task.title} · {unitLabels[task.unit]||task.unit||'واحد کار نامشخص'} · تاریخ برنامه‌ریزی: {formatTaskSchedule(task,pretty)}</p>
           </div>
           <button type="button" className="ow-worker-report-dialog__close"
             disabled={busy} aria-label="بستن پنجره ثبت کار"
@@ -2749,12 +2750,12 @@ export function WorkerOperations({profile,navigation,setNavigation,refreshRevisi
   // An explicit Upcoming filter avoids hiding next-month assignments behind
   // the profile page. It excludes completed/cancelled tasks and never adds
   // overdue work that contradicts the selected future-only interval.
-  const ranged=taskRange==='today'?tasks.filter(t=>t.planned_date===today()):
-    taskRange==='week'?tasks.filter(t=>t.planned_date>=week.start&&t.planned_date<=week.end):
-    taskRange==='month'?tasks.filter(t=>t.planned_date>=month.start&&t.planned_date<=month.end):
-    tasks.filter(t=>t.planned_date>today()&&!['completed','cancelled'].includes(t.state))
-      .sort((a,b)=>a.planned_date.localeCompare(b.planned_date))
-  const overdue=tasks.filter(t=>t.planned_date<today()&&['assigned','in_progress','needs_changes'].includes(t.state))
+  const ranged=taskRange==='today'?tasks.filter(t=>taskScheduleIntersects(t,today(),today())):
+    taskRange==='week'?tasks.filter(t=>taskScheduleIntersects(t,week.start,week.end)):
+    taskRange==='month'?tasks.filter(t=>taskScheduleIntersects(t,month.start,month.end)):
+    tasks.filter(t=>taskSchedule(t)?.start>today()&&!['completed','cancelled'].includes(t.state))
+      .sort((a,b)=>taskScheduleSortKey(a).localeCompare(taskScheduleSortKey(b)))
+  const overdue=tasks.filter(t=>taskSchedule(t)?.end<today()&&['assigned','in_progress','needs_changes'].includes(t.state))
   const byDate=taskRange==='upcoming' ? ranged :
     [...overdue,...ranged.filter(t=>!overdue.some(p=>p.id===t.id))]
   const focusCounts=summarizeWorkerTaskFocus(tasks,today())
@@ -3040,7 +3041,7 @@ export function WorkerOperations({profile,navigation,setNavigation,refreshRevisi
         </div>
         <h4>{inspectedTask.title}</h4>
         <p className="ow-b3-inspector-facts">واحد کار: {unitLabels[inspectedTask.unit]||inspectedTask.unit||'نامشخص'} · {stateLabels[inspectedTask.state]||inspectedTask.state}
-          {' · '}{pretty(inspectedTask.planned_date)}{' · '}
+          {' · '}{formatTaskSchedule(inspectedTask,pretty)}{' · '}
           زمان استاندارد: {minutes(inspectedTask.estimate_minutes)}</p>
         {inspectedTask.instructions
           ?<section><strong>شرح وظیفه</strong><p className="ow-task-full-description">{inspectedTask.instructions}</p></section>
