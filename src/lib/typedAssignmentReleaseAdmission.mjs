@@ -2,6 +2,7 @@
 // Separate capability state; no fallback to V1 status or raw routes.
 import {resolveRecoveryReviewConfig} from './recoveryReviewLifecycle.mjs'
 const PROD='pmwxryavkrjcdobwkryw'
+const STAGE='zfwiurpbwoplidavnnyh'
 export const TYPED_ASSIGNMENT_RELEASE_CONTRACT='swtb-typed-day-v2'
 export const WINDOW_ASSIGNMENT_RELEASE_CONTRACT='swtb-window-v1'
 const blocked=()=>Object.freeze({mode:'blocked'})
@@ -12,15 +13,17 @@ export function resolveTypedAssignmentReleaseConfig(env){
  const flag=env?.VITE_SWTB32_TYPED_ASSIGNMENT_RELEASE
  if(flag===undefined||flag==='false')return Object.freeze({mode:'off'})
  const legacy=resolveRecoveryReviewConfig(env)
+ const stage=env?.VITE_SWTB_REV05_STAGING_ONLY==='true'
+ const target=stage?STAGE:PROD
  const windowFlag=env?.VITE_SWTB_REV05_WINDOW_RELEASE
  if(windowFlag!==undefined&&windowFlag!=='false'&&windowFlag!=='true')return blocked()
  const contract=windowFlag==='true'?WINDOW_ASSIGNMENT_RELEASE_CONTRACT:TYPED_ASSIGNMENT_RELEASE_CONTRACT
  if(flag!=='true'||env?.PROD!==true||env?.DEV!==false||legacy.mode!=='release'||legacy.version!==3||
  env.VITE_SWTB22_MANAGER_SHELL_UI!=='true'||env.VITE_SWTB24_R5_MANAGER_IA_UI!=='true'||
  env.VITE_SWTB22_RECOVERY_REVIEW_UI==='true'||env.VITE_SWTB28_STAGING_REVIEW_UI==='true'||
- env.VITE_SWTB32_TYPED_RELEASE_PROJECT_REF!==PROD||legacy.projectUrl!=='https://'+PROD+'.supabase.co'||
+ (stage&&windowFlag!=='true')||env.VITE_SWTB32_TYPED_RELEASE_PROJECT_REF!==target||legacy.projectUrl!=='https://'+target+'.supabase.co'||
  !sha(env.VITE_SWTB32_TYPED_RELEASE_ID))return blocked()
- return Object.freeze({mode:'release',version:3,contract,projectRef:PROD,projectUrl:legacy.projectUrl,publishableKey:legacy.publishableKey,releaseId:env.VITE_SWTB32_TYPED_RELEASE_ID})
+ return Object.freeze({mode:'release',version:3,contract,projectRef:target,projectUrl:legacy.projectUrl,publishableKey:legacy.publishableKey,releaseId:env.VITE_SWTB32_TYPED_RELEASE_ID})
 }
 const modes=Object.freeze(['ready','recover_only'])
 const exact=(v,keys)=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k))
