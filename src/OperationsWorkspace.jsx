@@ -58,6 +58,7 @@ import { getAdminWorkV2,getMyWorkV2,getMyWorkerProfileV2,getMyProfileChangeReque
 
 // Explicit opt-in only after the matching backend is installed and accepted.
 const workerPolicyReleaseEnabled=import.meta.env?.VITE_SWTB23_WORKER_POLICY_RELEASE==='true'
+const windowReleaseEnabled=import.meta.env?.VITE_SWTB_REV05_WINDOW_RELEASE==='true'
 const fa = new Intl.NumberFormat('fa-IR')
 const dLabel = new Intl.DateTimeFormat('fa-IR-u-ca-persian',{
   dateStyle:'medium', timeZone:'UTC',
@@ -1951,13 +1952,15 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
     </section>}
   </div>
 }
-function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false,actionLedger,reviewCycle,contractVersion,serverToday}) {
+function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false,actionLedger,reviewCycle,contractVersion,serverToday,windowReleaseState}) {
   const acknowledged=actionLedger.get(task.id)
   const sameReviewCycle=acknowledged?.reviewCycle===reviewCycle
   // When tab navigation temporarily remounts an uncertain report, restore
   // the exact original payload paired with its existing idempotency key.
   const initialAttempt=sameReviewCycle?acknowledged?.submissionPayload:null
-  const v3=contractVersion===1
+  const v3=contractVersion===1||contractVersion===2
+  const windowTask=contractVersion===2&&task.schedule_kind==='single_report_window'
+  const windowWriteAllowed=!windowTask||windowReleaseState==='typed_ready'
   const contract=v3?workerReportContract(task):null
   const dependency=v3?workerPrerequisiteStatus(task):{blocked:false,unresolved:0,valid:false}
   const correction=v3?workerCorrection(task):null
@@ -2019,14 +2022,15 @@ function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false
   const requiresExtraReason=requestExtra&&requestedMinutes>standard
   const customCreditAllowed=Boolean(contract&&contract.minimum_minutes<standard)
   const priorPayload=sameReviewCycle&&!acknowledged?.report?acknowledged?.submissionPayload:null
-  const nextDraft=canonicalWorkerReportPayload({taskId:task.id,date,minutes:requestedMinutes,note,extraReasonCode:requiresExtraReason?reasonCode:null,extraReasonText:requiresExtraReason?reasonText.trim():null})
+  const windowIdentity=windowTask?{revision:task.window_revision,grantId:contract?.correction?.grant_id||null}:{}
+  const nextDraft=canonicalWorkerReportPayload({taskId:task.id,date,minutes:requestedMinutes,note,extraReasonCode:requiresExtraReason?reasonCode:null,extraReasonText:requiresExtraReason?reasonText.trim():null,...windowIdentity})
   const exactRetry=Boolean(priorPayload&&sameWorkerReportPayload(priorPayload,nextDraft))
-  const extraValid=v3?(exactRetry||reportInputAllowed(task,date,requestedMinutes,reasonCode,reasonText)):!requestExtra || (
+  const extraValid=windowWriteAllowed&&(v3?(exactRetry||reportInputAllowed(task,date,requestedMinutes,reasonCode,reasonText)):!requestExtra || (
     Number.isInteger(requestedMinutes)&&requestedMinutes>standard&&requestedMinutes<=1440
     && Boolean(reasonCode)&&reasonText.trim().length>=10&&reasonText.trim().length<=600
-  )
+  ))
   const perform=async (fn,kind)=>{
-    if(dependency.blocked&&(kind==='start'||!exactRetry))return
+    if(!windowWriteAllowed||dependency.blocked&&(kind==='start'||!exactRetry))return
     const previous=actionLedger.get(task.id)
     if(actionLock.current||(kind==='report'&&(reportCommitted||
        (previous?.reviewCycle===reviewCycle&&previous?.report)))
@@ -2035,7 +2039,8 @@ function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false
     actionLock.current=true
     setBusy(true);setError('');setNotice('')
     try{
-      await fn()
+      const receipt=await fn()
+      if(windowTask&&(kind==='report'?(!receipt?.id||!['submitted','approved','changes_requested','rejected'].includes(receipt.status)||typeof receipt.replayed!=='boolean'):(receipt?.ok!==true||receipt.id!==task.id||receipt.state!=='in_progress')))throw Error('WINDOW_RECEIPT_UNCONFIRMED')
       const prior=actionLedger.get(task.id)
       actionLedger.set(task.id,{
         ...(prior?.reviewCycle===reviewCycle?prior:{}),
@@ -2085,12 +2090,13 @@ function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false
       data-task-inspect={task.id} aria-expanded={inspected}
       onClick={onInspect}>مشاهدهٔ جزئیات</button>
     {ready&&dependency.blocked&&<small role="status" className="ow-muted">{dependency.valid?`در انتظار تکمیل ${fa.format(dependency.unresolved)} پیش‌نیاز`:'وضعیت پیش‌نیازها نامشخص است؛ وضعیت را تازه‌سازی کنید.'}</small>}
+    {ready&&!windowWriteAllowed&&<small role="status" className="ow-muted">سامانه در وضعیت نگهداری است؛ مشاهده اطلاعات ممکن است اما اقدام جدید ثبت نمی‌شود.</small>}
     {ready&&<>
       <div className="ow-worker-action-launch">
         <button type="button" ref={reportTriggerRef}
           className="report-btn report-btn--light ow-worker-report-trigger"
           aria-haspopup="dialog" aria-controls={`ow-worker-report-dialog-${task.id}`}
-          disabled={busy||reportCommitted||(dependency.blocked&&!priorPayload)}
+          disabled={busy||reportCommitted||!windowWriteAllowed||(dependency.blocked&&!priorPayload)}
           onClick={()=>setReportOpen(true)}>
           {task.state==='needs_changes'?'اصلاح و ارسال گزارش':'ثبت انجام کار'}
         </button>
@@ -2127,6 +2133,7 @@ function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false
         taskId:task.id,date,minutes:requestedMinutes,note,
         extraReasonCode:requiresExtraReason?reasonCode:null,
         extraReasonText:requiresExtraReason?reasonText.trim():null,
+        ...windowIdentity,
       })
       const prior=actionLedger.get(task.id)
       const previousPayload=prior?.reviewCycle===reviewCycle
@@ -2142,7 +2149,7 @@ function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false
         submissionPayload:savedPayload,
       })
       void perform(
-        ()=>submitMyTime({...savedPayload,clientSubmissionId:keyRef.current}),
+        ()=>windowTask?(savedPayload.grantId?unifiedPeerApi.submitWindowCorrection({...savedPayload,clientSubmissionId:keyRef.current}):unifiedPeerApi.submitWindowReport({...savedPayload,clientSubmissionId:keyRef.current})):submitMyTime({...savedPayload,clientSubmissionId:keyRef.current}),
         'report')
     }}>
       <div className="ow-fields ow-fields--two">
@@ -2211,8 +2218,8 @@ function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false
           disabled={busy||reportCommitted||!extraValid}>
           {requiresExtraReason?'ارسال درخواست زمان بیشتر':correction?'ارسال گزارش اصلاح‌شده':'ارسال گزارش انجام کار'}
         </button>
-        {(!v3||task.state==='assigned')&&task.state!=='in_progress'&&<button type="button" className="report-btn report-btn--light"
-          onClick={()=>{void perform(()=>startMyTask(task.id),'start')}} disabled={busy||startCommitted||reportCommitted||dependency.blocked}
+        {(!v3||task.state==='assigned')&&task.state!=='in_progress'&&(!windowTask||contract?.can_start===true)&&<button type="button" className="report-btn report-btn--light"
+          onClick={()=>{void perform(()=>windowTask?unifiedPeerApi.startWindowTask({taskId:task.id,revision:task.window_revision}):startMyTask(task.id),'start')}} disabled={busy||startCommitted||reportCommitted||dependency.blocked||!windowWriteAllowed}
           title="اختیاری؛ برای اعلام وضعیت در حال انجام، بدون ثبت ساعت">شروع کار</button>}
       </div>
       <small className="ow-commit-disclosure">با ارسال این گزارش، انجام کار را اعلام می‌کنید؛ ساعت‌ها پس از تأیید مدیر منظور می‌شوند.</small>
@@ -2715,7 +2722,7 @@ export function WorkerOperations({profile,navigation,setNavigation,refreshRevisi
     const sequence=++readSequence.current
     setLoading(true);setError('')
     try{
-      const result=await readWorkerPolicySnapshot({enabled:workerPolicyReleaseEnabled,readV2:getMyWorkV2,readV3:unifiedPeerApi.getMyWorkV3,workerId:profile.worker_id})
+      const result=await readWorkerPolicySnapshot({enabled:workerPolicyReleaseEnabled,readV2:getMyWorkV2,readV3:unifiedPeerApi.getMyWorkV3,workerId:profile.worker_id,windowEnabled:windowReleaseEnabled,readV4:unifiedPeerApi.getMyWorkV4})
       if(sequence!==readSequence.current||claimSession.current!==session)return
       const scoped=scopeSelfWorkRows(result,profile.worker_id)
       setWorkSnapshot({workerId:profile.worker_id,data:scoped})
@@ -2769,7 +2776,7 @@ export function WorkerOperations({profile,navigation,setNavigation,refreshRevisi
   const focusHeading=focusOptions.find(item=>item[0]===taskView)
   const inspectedTask=!settingsOpen&&section==='tasks'?visible.find(t=>t.id===selectedTaskId):undefined
   const inspectedReport=inspectedTask
-    ?(data.report_contract_version===1?latestWorkerReport(inspectedTask,records,1):records.filter(r=>r.task_id===inspectedTask.id).sort((a,b)=>(b.work_date||'').localeCompare(a.work_date||''))[0]):null
+    ?([1,2].includes(data.report_contract_version)?latestWorkerReport(inspectedTask,records,data.report_contract_version):records.filter(r=>r.task_id===inspectedTask.id).sort((a,b)=>(b.work_date||'').localeCompare(a.work_date||''))[0]):null
   useLayoutEffect(()=>{
     if(inspectedTask)document.getElementById('ow-task-inspector')?.focus({preventScroll:true})
   },[inspectedTask?.id])
@@ -3018,8 +3025,8 @@ export function WorkerOperations({profile,navigation,setNavigation,refreshRevisi
           inspected={selectedTaskId===t.id}
           onReportAccepted={()=>setSubmissionReceipt({workerId:profile.worker_id,title:t.title})}
           actionLedger={acknowledgedActions.current.items}
-          contractVersion={data.report_contract_version} serverToday={data.server_today}
-          reviewCycle={data.report_contract_version===1&&workerCorrection(t)?workerCorrection(t).id:(data.time_entries||[]).filter(e=>e.task_id===t.id
+          contractVersion={data.report_contract_version} serverToday={data.server_today} windowReleaseState={data.window_release_state}
+          reviewCycle={[1,2].includes(data.report_contract_version)&&workerCorrection(t)?workerCorrection(t).id:(data.time_entries||[]).filter(e=>e.task_id===t.id
             &&['changes_requested','rejected'].includes(e.review_state))
             .map(e=>e.id).sort().join('|')}/>)}
         {!visible.length&&<div className="ow-worker-empty" role="status">

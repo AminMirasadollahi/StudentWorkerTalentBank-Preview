@@ -7,6 +7,7 @@ const FIELDS=['taskId','date','minutes','note','extraReasonCode','extraReasonTex
 
 export function canonicalWorkerReportPayload(input={}) {
   return {
+    ...(Object.hasOwn(input,'revision')?{revision:input.revision,grantId:input.grantId??null}:{}),
     taskId:String(input.taskId??''),
     date:String(input.date??''),
     minutes:Number(input.minutes),
@@ -19,7 +20,7 @@ export function canonicalWorkerReportPayload(input={}) {
 
 export function sameWorkerReportPayload(previous,next) {
   if(!previous||!next)return false
-  return FIELDS.every(field=>Object.is(previous[field],next[field]))
+  return [...FIELDS,'revision','grantId'].every(field=>Object.is(previous[field],next[field]))
 }
 
 // Only application-level SQLSTATE rejections with known, explicit server
