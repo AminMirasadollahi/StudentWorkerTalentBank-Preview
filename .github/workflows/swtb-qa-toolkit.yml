@@ -1,7 +1,7 @@
 name: SWTB QA Toolkit V1 synthetic integration (NO DEPLOY)
 on:
   push:
-    branches: [review/swtb-qa-toolkit-v1-20261129]
+    branches: [review/swtb-qa-toolkit-v1-20261129, review/qa-pages186-synthetic-20261204]
 permissions:
   contents: read
 jobs:
