@@ -1,7 +1,7 @@
-// Exact Pages185 UI contract. No business submission, no identity values in receipts.
+// Exact Pages186 UI contract. No business submission, no identity values in receipts.
 const need=(ok,code)=>{if(!ok)throw Error(code)};
 const button=(p,name)=>p.getByRole('button',{name,exact:true});
-export async function managerScenarios(page,step,{tabCheck=true}={}){
+export async function managerScenarios(page,step,{tabCheck=true,windowCheck=true}={}){
  const route=id=>page.locator('[data-swtb22-route="'+id+'"]');
  const modal=page.getByRole('dialog',{name:'واگذاری مجموعه‌ای کارها'});
  const title=modal.getByLabel('عنوان کار ۱',{exact:true});
@@ -41,6 +41,22 @@ export async function managerScenarios(page,step,{tabCheck=true}={}){
   need(chosen,'NO_SELECTION');await close(modal);await open(/واگذاری مجموعه‌ای/);await modal.waitFor({state:'visible'});
   need(await title.inputValue()===value&&await checks.first().isChecked(),'REOPEN_DRAFT_LOST');await close(modal);
  });
+
+ if(windowCheck)await step('direct-window-draft',async()=>{
+  await open(/واگذاری مستقیم/);
+  const dialog=page.getByRole('dialog',{name:'واگذاری مستقیم کار جدید',exact:true});
+  await dialog.waitFor({state:'visible'});
+  const schedule=dialog.getByLabel('نوع زمان‌بندی',{exact:true});
+  need(await schedule.inputValue()==='legacy_day','DAY_DEFAULT');
+  await schedule.selectOption('single_report_window');
+  await dialog.getByLabel('پایان بازه کار',{exact:true}).waitFor({state:'visible'});
+ });
+ if(windowCheck)await step('direct-day-restore',async()=>{
+  const dialog=page.getByRole('dialog',{name:'واگذاری مستقیم کار جدید',exact:true});
+  await dialog.getByLabel('نوع زمان‌بندی',{exact:true}).selectOption('legacy_day');
+  need(await dialog.getByLabel('پایان بازه کار',{exact:true}).count()===0,'DAY_RESTORE');
+  await close(dialog);
+ });
  await step('opportunity-modal',async()=>{
   await open(/انتشار فرصت کاری/);
   const dialog=page.getByRole('dialog',{name:'انتشار فرصت کاری',exact:true});
@@ -63,4 +79,5 @@ export async function managerScenarios(page,step,{tabCheck=true}={}){
   await select.selectOption({index:1});await page.getByRole('region',{name:'برنامه ثابت هفتگی'}).waitFor({state:'visible',timeout:10000});
   need(await select.evaluate(e=>e.selectedIndex)===1,'WORKER_FILTER_NOT_SELECTED');await select.selectOption('');await page.locator('.ow-teamcal-week').waitFor({state:'visible'});
  });
+ if(windowCheck)await step('manager-history',async()=>{await route('history').click();await page.locator('.swtb22-history-focused').waitFor({state:'visible'});});
 }

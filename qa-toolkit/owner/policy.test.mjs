@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CONTRACT,ownerContract,roleEntry} from './contract.mjs';
-import {assertReady,classify,validEntry,allowedResponse} from './policy.mjs';
+import {assertReady,classify,validEntry,allowedResponse,validWindowResponse} from './policy.mjs';
 const ready={...CONTRACT,state:'ACCEPTED_READ_ONLY',approved:['ops_is_admin'],role:'manager',catalogReceipt:'TEST_FIXTURE_NOT_REAL_APPROVAL'};
 const call=(c,path,method='POST',body={},headers={})=>classify(c,{url:c.apiOrigin+path,method,body,headers});
 test('real candidate remains held; no auth or backend until review',()=>{
@@ -62,4 +62,16 @@ test('role-bound entry only, no registration, cross-role or arbitrary query',()=
   assert.equal(classify(c,{url:c.siteOrigin+c.basePath+'assets/'+c.entry+'?page='+page,method:'GET'}).allowed,false);
  }
  assert.throws(()=>roleEntry(CONTRACT),/ROLE_ENTRY_HELD/);
+});
+
+test('Pages186 only: V4 role bound, legacy read and all seven new writers denied; response exact release/gate',()=>{
+ const m=ownerContract('operational','manager'),w=ownerContract('strict','worker');
+ for(const name of ['ops_get_operations_v4','ops_window_release_status_v1']){assert.equal(call(m,'/rest/v1/rpc/'+name).allowed,true);assert.equal(call(w,'/rest/v1/rpc/'+name).allowed,false);assert.equal(call(m,'/rest/v1/rpc/'+name,'POST',{extra:1}).allowed,false);}
+ assert.equal(call(w,'/rest/v1/rpc/ops_get_my_work_v4').allowed,true);assert.equal(call(m,'/rest/v1/rpc/ops_get_my_work_v4').allowed,false);
+ for(const name of ['ops_get_operations_v3','ops_get_my_work_v3','ops_assignment_typed_release_status_v2','ops_window_assign_v1','ops_window_start_v1','ops_window_submit_v1','ops_window_submit_correction_v1','ops_window_extend_v1','ops_window_review_v1','ops_window_prior_work_resolve_v1'])for(const c of [m,w])assert.equal(call(c,'/rest/v1/rpc/'+name).allowed,false,name);
+ const v={ok:true,contract:m.backendContract,project_ref:m.projectRef,release_id:m.backendIdentity,state:'ready',revision:m.gateRevision};
+ assert.equal(validWindowResponse(m,'ops_window_release_status_v1',v),true);
+ for(const bad of [null,{...v,release_id:'x'},{...v,state:'recover_only'},{...v,revision:5},{...v,contract:'old'},{...v,project_ref:'stage'}])assert.equal(validWindowResponse(m,'ops_window_release_status_v1',bad),false);
+ assert.equal(validWindowResponse(m,'ops_get_operations_v4',{schedule_contract_version:1}),true);assert.equal(validWindowResponse(m,'ops_get_operations_v4',{}),false);
+ assert.equal(validWindowResponse(w,'ops_get_my_work_v4',{schedule_contract_version:1,report_contract_version:2,window_release_state:'typed_ready'}),true);assert.equal(validWindowResponse(w,'ops_get_my_work_v4',{schedule_contract_version:1,report_contract_version:2,window_release_state:'typed_draining'}),false);
 });

@@ -1,17 +1,17 @@
-// Pages185 adapter. Source inventory only: NOT approval that a read-named RPC is harmless.
+// Pages186 adapter. Source inventory only: NOT approval that a read-named RPC is harmless.
 export const CONTRACT={
- version:'1.0.4',state:'REVIEWED_OWNER_ONLY',
- release:'Pages185',sourceCommit:'3f13c97cbfaf0ec5f91d90f0a38a7e706ce76e03',
- sourceTree:'7751966fd95684dfef56e52aad152d858194935c',
- backendIdentity:'7a05b7e79c0f075b8e09534d0d67c348ab3a0bec',
+ version:'1.0.5',state:'REVIEWED_OWNER_ONLY',
+ release:'Pages186',sourceCommit:'fc0cb05dcd640dd0f6ad4ed3bde88fa94b4f2bdf',
+ sourceTree:'feb97c71c92d82a3a8b4216ee3edac97bfd18f08',
+ backendIdentity:'b56a9f7ab70b78331042f9a5c60125b804194f04',
  siteOrigin:'https://aminmirasadollahi.github.io',basePath:'/StudentWorkerTalentBank-Preview/',
  apiOrigin:'https://pmwxryavkrjcdobwkryw.supabase.co',
- entry:'index-BgdYBsK1.js',style:'index-D2LjQvgn.css',
- assets:['batchAssignmentPreview-D-yhvSHD.js','ModamFaNumWeb-BoldCondensed-CUruUce-.woff2','work-pool-unified-CpK-uQ9D.css','UnifiedWorkWorkerPanel-D4Pf7wFI.js','ModamFaNumWeb-SemiBoldCondensed-XiZlXJH3.woff2','UnifiedWorkManagerPanel-B1z8mOcS.js','WorkPoolWorkerPanel-CoXKGEIy.js','index-BgdYBsK1.js','TermMembershipPanel-9u_FL5jh.js','WorkerAgreementModalPreview-DDB8Vaug.css','WorkPoolManagerPanel-BAq1qskr.js','TypedAssignmentReleaseHost-DnFaWFJO.js','ModamFaNumWeb-MediumCondensed-CJgR9mWA.woff2','WorkerAgreementModalPreview-uF6uZ1L4.js','work-pool-unified-CXNkrU2A.js','exceljs.min-En-SfZw2.js','ModamFaNumWeb-RegularCondensed-BTrBM6HC.woff2','DeskWorkPoolManagerSection-Buxu2mcy.js','DeskWorkPoolWorkerSection-lcHb3jHv.js','BatchAssignmentPreview-gjEAvwGu.css','index-D2LjQvgn.css','BatchAssignmentPreview-DiZAb0pi.js'],
+ entry:'index-D6B2v4uf.js',style:'index-D2LjQvgn.css',
+ assets:["index-D6B2v4uf.js","DeskWorkPoolManagerSection-DJDta-1I.js","TermMembershipPanel-CuJdaNe3.js","ModamFaNumWeb-BoldCondensed-CUruUce-.woff2","work-pool-unified-CpK-uQ9D.css","WorkPoolWorkerPanel-BFQu7j7I.js","BatchAssignmentPreview-BvEykS5a.js","ModamFaNumWeb-SemiBoldCondensed-XiZlXJH3.woff2","WorkerAgreementModalPreview-equ6KF3T.js","UnifiedWorkManagerPanel-D8IHpgF7.js","UnifiedWorkWorkerPanel-BMOpTJx5.js","WorkerAgreementModalPreview-DDB8Vaug.css","DeskWorkPoolWorkerSection-DknMj6sL.js","ModamFaNumWeb-MediumCondensed-CJgR9mWA.woff2","work-pool-unified-CXNkrU2A.js","exceljs.min-En-SfZw2.js","ModamFaNumWeb-RegularCondensed-BTrBM6HC.woff2","BatchAssignmentPreview-gjEAvwGu.css","TypedAssignmentReleaseHost-IoT5Mqfe.js","index-D2LjQvgn.css","WorkPoolManagerPanel-BkSU2w8x.js","batchAssignmentPreview-L54TJW21.js"],
  // Explicit source-derived candidate arguments. Each entry needs current definition/transitive review.
  candidates:{
  ops_is_admin:[],ops_get_my_worker_profile:[],ops_list_candidates:[],
- ops_get_operations_v3:[],ops_get_my_work_v3:[],ops_get_my_worker_profile_v2:[],
+ ops_get_operations_v4:[],ops_get_my_work_v4:[],ops_get_my_worker_profile_v2:[],
  ops_get_my_profile_change_requests:[],ops_get_unit_hour_totals_v1:[],
  ops_get_task_prerequisites:['p_task_id'],
  ops_get_library_desk_shifts:['p_from','p_to'],
@@ -23,18 +23,19 @@ export const CONTRACT={
  ops_get_manager_work_pool_v1:['p_start_date','p_end_date'],ops_get_worker_work_pool_v1:[],
  ops_list_presence_changes:['p_worker_id','p_pending_only'],
  ops_get_admin_student_worker_report:['p_major','p_entry_year','p_primary_unit'],
- ops_assignment_typed_release_status_v2:[],
+ ops_window_release_status_v1:[],
  ops_assignment_recovery_control_v2:['p_action','p_epoch','p_request_id'],
  ops_assignment_batch_control_v1:['p_action','p_epoch','p_request_id'],
  ops_desk_cancel_control_v1:['p_action','p_epoch','p_request_id']
  },
  controls:['ops_assignment_recovery_control_v2','ops_assignment_batch_control_v1','ops_desk_cancel_control_v1'],
- // SWTB94 catalog source review, 2026-11-29T14:26:49.249653Z. This is not authorization to run a real account.
- reviewedReads:["ops_is_admin","ops_get_my_worker_profile","ops_list_candidates","ops_get_operations_v3","ops_get_my_work_v3","ops_get_my_worker_profile_v2","ops_get_my_profile_change_requests","ops_get_unit_hour_totals_v1","ops_get_task_prerequisites","ops_get_library_desk_shifts","ops_get_operations_term_dashboard","ops_get_worker_state_history","ops_get_term_access_overview","ops_get_team_calendar","ops_get_manager_work_pool","ops_get_worker_work_pool","ops_get_manager_desk_work_pool","ops_get_worker_desk_work_pool","ops_get_manager_work_pool_v1","ops_get_worker_work_pool_v1","ops_list_presence_changes","ops_get_admin_student_worker_report","ops_assignment_typed_release_status_v2"],
+ // SWTB36: previous reviewed read set retained except three superseded V3/status reads. New V4 and status functions and dependencies reviewed. Owner confirmation remains required.
+ reviewedReads:["ops_is_admin","ops_get_my_worker_profile","ops_list_candidates","ops_get_operations_v4","ops_get_my_work_v4","ops_get_my_worker_profile_v2","ops_get_my_profile_change_requests","ops_get_unit_hour_totals_v1","ops_get_task_prerequisites","ops_get_library_desk_shifts","ops_get_operations_term_dashboard","ops_get_worker_state_history","ops_get_term_access_overview","ops_get_team_calendar","ops_get_manager_work_pool","ops_get_worker_work_pool","ops_get_manager_desk_work_pool","ops_get_worker_desk_work_pool","ops_get_manager_work_pool_v1","ops_get_worker_work_pool_v1","ops_list_presence_changes","ops_get_admin_student_worker_report","ops_window_release_status_v1"],
  deniedControls:["ops_assignment_recovery_control_v2","ops_assignment_batch_control_v1","ops_desk_cancel_control_v1"],
- // Strict read-only cannot perform manager recovery initialization. Hold execution until scope is agreed.
- catalogReceipt:'SWTB94_54_PINS_26_ACL_33_RELATIONS_SWTB95_47_PINS_CURSOR_SCHEMA',
- reviewedAt:'2026-11-29T14:33:35.3809Z',
+ // Strict read-only cannot perform manager recovery initialization. Only scoped operational manager discovery is permitted.
+ catalogReceipt:'SWTB36_PAGES186_29_ACL_V4_READS_DISCOVER_REVIEW',
+ projectRef:'pmwxryavkrjcdobwkryw',backendContract:'swtb-window-v1',gateRevision:4,
+ reviewedAt:'2026-12-04T16:01:43Z',
  discoverApproved:['ops_assignment_recovery_control_v2','ops_assignment_batch_control_v1','ops_desk_cancel_control_v1'],
  rolePages:{manager:'operations',worker:'worker'},
  managerRoutes:['inbox','tasks','availability','applicants','terms','history'],
@@ -43,7 +44,7 @@ export const CONTRACT={
 
 export function ownerContract(mode,role){
  if(!['strict','operational'].includes(mode)||!['manager','worker'].includes(role))throw Error('OWNER_MODE_ROLE_REQUIRED');
- return {...CONTRACT,state:'ACCEPTED_READ_ONLY',mode,role,approved:[...CONTRACT.reviewedReads]};
+ return {...CONTRACT,state:'ACCEPTED_READ_ONLY',mode,role,approved:CONTRACT.reviewedReads.filter(n=>role==='manager'?n!=='ops_get_my_work_v4':!['ops_get_operations_v4','ops_window_release_status_v1'].includes(n))};
 }
 
 // Exact role-specific entry; never navigate the anonymous registration route.

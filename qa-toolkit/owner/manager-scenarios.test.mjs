@@ -11,7 +11,7 @@ if(!tool)throw Error('BROWSER_TOOL_DIR_REQUIRED')
 const {chromium}=createRequire(resolve(tool,'package.json'))('playwright')
 const ref='pmwxryavkrjcdobwkryw'
 for(const n of ['MANAGER_SHELL_UI','TASKS_FOCUS_UI','WORK_POOL_FOCUS_UI','REVIEW_FOCUS_UI','HISTORY_FOCUS_UI'])process.env['VITE_SWTB22_'+n]='true'
-Object.assign(process.env,{NODE_ENV:'production',VITE_SWTB32_TYPED_ASSIGNMENT_RELEASE:'true',VITE_SWTB32_TYPED_RELEASE_PROJECT_REF:ref,VITE_SWTB32_TYPED_RELEASE_ID:'a'.repeat(40),VITE_SWTB28_STAGING_REVIEW_UI:'false',VITE_SWTB22_RECOVERY_REVIEW_UI:'false',VITE_SWTB22_RECOVERY_RELEASE_UI:'true',VITE_SWTB22_RECOVERY_RELEASE_PROJECT_REF:ref,VITE_SWTB23_WORKER_POLICY_RELEASE:'true',VITE_SWTB24_R5_MANAGER_IA_UI:'true',VITE_SWTB19_UNIFIED_WORK_UI:'true',VITE_SWTB21_WORK_POOL_UI:'true',VITE_SWTB21_TERM_MEMBERSHIP_UI:'false',VITE_SWTB18_PRESENCE_APPROVAL_UI:'false',VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',VITE_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fake_build_only'})
+Object.assign(process.env,{NODE_ENV:'production',VITE_SWTB_REV05_WINDOW_RELEASE:'true',VITE_SWTB32_TYPED_ASSIGNMENT_RELEASE:'true',VITE_SWTB32_TYPED_RELEASE_PROJECT_REF:ref,VITE_SWTB32_TYPED_RELEASE_ID:'a'.repeat(40),VITE_SWTB28_STAGING_REVIEW_UI:'false',VITE_SWTB22_RECOVERY_REVIEW_UI:'false',VITE_SWTB22_RECOVERY_RELEASE_UI:'true',VITE_SWTB22_RECOVERY_RELEASE_PROJECT_REF:ref,VITE_SWTB23_WORKER_POLICY_RELEASE:'true',VITE_SWTB24_R5_MANAGER_IA_UI:'true',VITE_SWTB19_UNIFIED_WORK_UI:'true',VITE_SWTB21_WORK_POOL_UI:'true',VITE_SWTB21_TERM_MEMBERSHIP_UI:'false',VITE_SWTB18_PRESENCE_APPROVAL_UI:'false',VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',VITE_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fake_build_only'})
 const out=resolve('test-results/swtb-owner-focused-synthetic')
 await mkdir(out,{recursive:true})
 const root=await mkdtemp(join(tmpdir(),'swtb74-resume-build-'))
@@ -35,15 +35,15 @@ try{
  const calls=()=>page.evaluate(()=>globalThis.__qaTypedRelease.calls())
  const counts=()=>page.evaluate(()=>globalThis.__qaDayBatch.counts())
  await state('blocked');assert.equal(await button('+ تعریف کار').count(),0);assert.equal(await button('خروج').isEnabled(),true)
- assert.deepEqual((await calls()).map(x=>x.route),['ops_assignment_typed_release_status_v2'])
+ assert.deepEqual((await calls()).map(x=>x.route),['ops_window_release_status_v1'])
  await page.evaluate(()=>globalThis.__qaTypedRelease.ready(true))
  await button('بررسی مجدد دسترسی').click();await state('idle')
  await route('tasks').click();await state('idle')
 
  const observed=[];
  await managerScenarios(page,async(id,fn)=>{await fn();observed.push(id);await page.screenshot({path:resolve(out,id+'.png')});},{tabCheck:false});
- assert.equal(observed.length,8);
+ assert.equal(observed.length,11);
  const c=await counts();assert.equal(c.reserves,0);assert.equal(c.commits,0);assert.equal(c.acks,0);assert.equal(c.legacyFallback,0);assert.equal(blocked,0);assert.deepEqual(errors,[]);
- assert.ok((await calls()).every(x=>x.action===null||x.action==='discover'));
+ assert.ok((await calls()).every(x=>x.action===null||x.action==='discover'));assert.ok((await calls()).some(x=>x.route==='ops_get_operations_v4'));assert.ok(!(await calls()).some(x=>x.route.startsWith('ops_window_')&&x.route!=='ops_window_release_status_v1'));
  console.log('SWTB_OWNER_FOCUSED_MANAGER_SYNTHETIC_PASS '+observed.join(','));
 }finally{await context?.close().catch(()=>{});await browser?.close().catch(()=>{});await new Promise(r=>server?.httpServer?server.httpServer.close(r):r());await rm(root,{recursive:true,force:true})}

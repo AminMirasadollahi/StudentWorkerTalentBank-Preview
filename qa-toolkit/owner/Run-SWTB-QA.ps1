@@ -17,7 +17,7 @@ $node=(Get-Command node.exe -ErrorAction Stop).Source
 $npm=(Get-Command npm.cmd -ErrorAction Stop).Source
 $version=& $node --version
 if($version -notmatch '^v22\.'){throw 'NODE_22_REQUIRED'}
-Write-Host 'SWTB QA Pages185 - isolated browser; no business writes. Login/refresh and discover may initialize internal state.'
+Write-Host 'SWTB QA Pages186 v1.0.5 - isolated browser; no business writes. Login/refresh and discover may initialize internal state.'
 Write-Host 'Close older SWTB tabs. No in-flight or unknown assignment/cancellation. Do not submit forms.'
 $role=Read-Host 'Choose manager / worker / both [manager]'
 if([string]::IsNullOrWhiteSpace($role)){$role='manager'}

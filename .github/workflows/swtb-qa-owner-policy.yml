@@ -1,7 +1,7 @@
 name: SWTB QA owner package (synthetic only, NO DEPLOY)
 on:
   push:
-    branches: [review/swtb-qa-owner-capture-20261129]
+    branches: [review/swtb-qa-owner-capture-20261129, review/qa-pages186-owner-20261204]
 permissions:
   contents: read
 jobs:
@@ -57,7 +57,7 @@ jobs:
       - name: Upload reviewed owner package
         uses: actions/upload-artifact@v4
         with:
-          name: SWTB-QA-Pages185-Owner-V1.0.4
+          name: SWTB-QA-Pages186-Owner-V1.0.5
           path: owner-package/
           if-no-files-found: error
           retention-days: 7
