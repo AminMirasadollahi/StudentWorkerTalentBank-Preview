@@ -46,14 +46,16 @@ export async function managerScenarios(page,step,{tabCheck=true,windowCheck=true
   await open(/واگذاری مستقیم/);
   const dialog=page.getByRole('dialog',{name:'واگذاری مستقیم کار جدید',exact:true});
   await dialog.waitFor({state:'visible'});
-  const schedule=dialog.getByLabel('نوع زمان‌بندی',{exact:true});
+  const schedule=dialog.locator('select:has(option[value="single_report_window"])');
+  await schedule.waitFor({state:'visible',timeout:10000});
+  need(await schedule.locator('option[value="single_report_window"]').textContent()==='کار بازه‌ای مستقل (یک گزارش نهایی)','WINDOW_LABEL');
   need(await schedule.inputValue()==='legacy_day','DAY_DEFAULT');
   await schedule.selectOption('single_report_window');
   await dialog.getByLabel('پایان بازه کار',{exact:true}).waitFor({state:'visible'});
  });
  if(windowCheck)await step('direct-day-restore',async()=>{
   const dialog=page.getByRole('dialog',{name:'واگذاری مستقیم کار جدید',exact:true});
-  await dialog.getByLabel('نوع زمان‌بندی',{exact:true}).selectOption('legacy_day');
+  await dialog.locator('select:has(option[value="single_report_window"])').selectOption('legacy_day');
   need(await dialog.getByLabel('پایان بازه کار',{exact:true}).count()===0,'DAY_RESTORE');
   await close(dialog);
  });
