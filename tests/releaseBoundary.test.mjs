@@ -28,7 +28,7 @@ const critical=Object.freeze({
   'src/lib/operations.js':'353572294468eae93b9b88703101c33066377eaf',
   'src/components/WorkerLifecycleReadOnlyPreview.jsx':'c9125b5627bb509248a300cc023b83b779092946',
   'vite.config.js':'2553885f37533661066f19abfceb0fa5e81ab132',
-  '.github/workflows/pages.yml':'b8058f7f13dedd458788e630529d30948ead25ef',
+  '.github/workflows/pages.yml':'535fd0e04e54c8b17e0c51c391d89281f04285a3',
 })
 test('reviewed intake and SWTB22 authorized API/auth/QA/deploy baselines are byte-identical',()=>{
   for(const [path,sha] of Object.entries(critical))
@@ -88,7 +88,7 @@ test('SWTB49 release stays manual, SHA-authorized, dual-backend-gated and strict
   assert.match(workflow,/\[\[ "\$EXPECTED_SHA" == "\$GITHUB_SHA" && "\$APPROVED_SHA" == "\$GITHUB_SHA" \]\]/)
   assert.match(workflow,/\[\[ "\$CUTOVER_CONFIRMED" == true && "\$TYPED_CONFIRMED" == true \]\]/)
   assert.match(workflow,/c\.mode!=="release"\|\|c\.version!==3/)
-  assert.match(workflow,/inputs\.backend_cutover_verified == true && inputs\.typed_cutover_verified == true && vars\.SWTB22_RELEASE_APPROVED_SHA == github\.sha && vars\.SWTB43_TYPED_RELEASE_ID == '7a05b7e79c0f075b8e09534d0d67c348ab3a0bec'/)
+  assert.match(workflow,/inputs\.backend_cutover_verified == true && inputs\.typed_cutover_verified == true && vars\.SWTB22_RELEASE_APPROVED_SHA == github\.sha && vars\.SWTB43_TYPED_RELEASE_ID == 'b56a9f7ab70b78331042f9a5c60125b804194f04'/)
   assert.match(workflow,/test "\$CURRENT_SHA" = "\$GITHUB_SHA"/)
 })
 
@@ -98,13 +98,15 @@ test('typed assignment release defaults OFF, explicit production entry and no au
  assert.match(ops,/import\.meta\.env\.PROD&&import\.meta\.env\.VITE_SWTB32_TYPED_ASSIGNMENT_RELEASE==='true'\?lazy/)
  assert.match(pages,/VITE_SWTB32_TYPED_ASSIGNMENT_RELEASE:\s*'true'/)
  assert.match(pages,/VITE_SWTB32_TYPED_RELEASE_PROJECT_REF: pmwxryavkrjcdobwkryw/)
- assert.match(pages,/VITE_SWTB32_TYPED_RELEASE_ID: 7a05b7e79c0f075b8e09534d0d67c348ab3a0bec/)
+ assert.match(pages,/VITE_SWTB32_TYPED_RELEASE_ID: b56a9f7ab70b78331042f9a5c60125b804194f04/)
+ assert.match(pages,/VITE_SWTB_REV05_WINDOW_RELEASE:\s*'true'/)
+ assert.match(pages,/c\.contract!=="swtb-window-v1"/)
  assert.doesNotMatch(ops,/DayBatchManagerReviewHost|stagingManagerReview/)
 })
 
 test('SWTB49 manual authorization shell rejects missing or wrong confirmations and identities',()=>{
  const workflow=read('.github/workflows/pages.yml').toString()
- const release='7a05b7e79c0f075b8e09534d0d67c348ab3a0bec',sha='a'.repeat(40)
+ const release='b56a9f7ab70b78331042f9a5c60125b804194f04',sha='a'.repeat(40)
  for(const input of ['backend_cutover_verified','typed_cutover_verified']){
   const block=workflow.split('      '+input+':\n')[1]?.split(/\n      \S|\npermissions:/)[0]
   assert.ok(block,input)
@@ -126,14 +128,14 @@ test('SWTB49 manual authorization shell rejects missing or wrong confirmations a
   const bad=run({...valid,[key]:key.endsWith('CONFIRMED')?'false':key==='GITHUB_REF'?'refs/heads/review':key==='GITHUB_EVENT_NAME'?'push':key.endsWith('SHA')?'b'.repeat(40):'0'.repeat(40)})
   assert.ifError(bad.error);assert.notEqual(bad.status,0,'wrong '+key)
  }
- for(const [path,pin] of Object.entries({'src':'7751966fd95684dfef56e52aad152d858194935c','index.html':'1aa11a1c46ebaea4748daf91ff3a4e39fd07637f','package.json':'af72ba27c31ed7d3c8d01f4036937331af6f0c3c','package-lock.json':'ea49758d2445dcc6925dbf4febc5bc0844c50b95','vite.config.js':'2553885f37533661066f19abfceb0fa5e81ab132','.env.production':'15eace438f52abaa4e75ae200f6ca8d0d933a3bc'})){
+ for(const [path,pin] of Object.entries({'src':'feb97c71c92d82a3a8b4216ee3edac97bfd18f08','index.html':'1aa11a1c46ebaea4748daf91ff3a4e39fd07637f','package.json':'af72ba27c31ed7d3c8d01f4036937331af6f0c3c','package-lock.json':'ea49758d2445dcc6925dbf4febc5bc0844c50b95','vite.config.js':'2553885f37533661066f19abfceb0fa5e81ab132','.env.production':'15eace438f52abaa4e75ae200f6ca8d0d933a3bc'})){
   assert.ok(workflow.includes('git rev-parse HEAD:'+path+')\" = \"'+pin+'\"'),path)
  }
 })
 
  test('SWTB82 separates backend compatibility identity, frontend tree and exact main SHA in receipt',()=>{
  const workflow=read('.github/workflows/pages.yml').toString()
- const src='7751966fd95684dfef56e52aad152d858194935c',backend='7a05b7e79c0f075b8e09534d0d67c348ab3a0bec'
+ const src='feb97c71c92d82a3a8b4216ee3edac97bfd18f08',backend='b56a9f7ab70b78331042f9a5c60125b804194f04'
  assert.ok(workflow.includes('Backend compatibility identity: '+backend))
  assert.ok(workflow.includes('Frontend source tree: $(git rev-parse HEAD:src)'))
  assert.ok(workflow.includes('Source commit: $GITHUB_SHA'))
@@ -146,6 +148,15 @@ test('SWTB49 manual authorization shell rejects missing or wrong confirmations a
  const script=checkout.split('\n').map(line=>line.replace(/^ {10}/,'')).join('\n')
  const head=spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8'});assert.equal(head.status,0)
  const run=sha=>spawnSync('bash',['-c',script],{env:{PATH:process.env.PATH,GITHUB_SHA:sha},encoding:'utf8'})
- const good=run(head.stdout.trim());assert.ifError(good.error);assert.equal(good.status,0,good.stderr)
+ const good=run(head.stdout.trim());assert.ifError(good.error)
+ const sourceTree=spawnSync('git',['rev-parse','HEAD:src'],{encoding:'utf8'})
+ assert.equal(sourceTree.status,0)
+ if(sourceTree.stdout.trim()===src){
+  assert.equal(good.status,0,good.stderr)
+ }else{
+  // A feature PR that changes src must fail the production Pages baseline
+  // gate even when its own checkout SHA is internally consistent.
+  assert.notEqual(good.status,0,'modified source tree must not pass the published release baseline')
+ }
  const bad=run('0'.repeat(40));assert.ifError(bad.error);assert.notEqual(bad.status,0)
 })

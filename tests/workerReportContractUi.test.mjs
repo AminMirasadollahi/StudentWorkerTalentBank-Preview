@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import React,{act,useState,useRef,useEffect,useLayoutEffect} from 'react'
 import {JSDOM} from 'jsdom'
 import {transformWithEsbuild} from 'vite'
+import {formatTaskSchedule} from '../src/lib/taskSchedule.mjs'
 import * as contract from '../src/lib/workerReportContract.mjs'
 import * as retry from '../src/lib/workerReportRetry.mjs'
 let dom,createRoot,Card,calls=[]
@@ -18,7 +19,7 @@ before(async()=>{
  const from=source.indexOf('function WorkerTaskCard('),to=source.indexOf('/**\n * Each timeline item',from)
  assert.ok(from>=0&&to>from)
  const {code}=await transformWithEsbuild(source.slice(from,to),'WorkerTaskCard.jsx',{loader:'jsx',jsx:'transform',jsxFactory:'React.createElement'})
- const ports={React,useState,useRef,useEffect,useLayoutEffect,fa:new Intl.NumberFormat('fa-IR'),...contract,...retry,today:()=> '2026-11-26',shift:()=> '2026-08-28',pretty:x=>x,minutes:x=>String(x),unitLabels:{library:'library'},stateLabels:{},extraTimeReasons:{other:'other'},trapModalTab:()=>{},readableError:e=>e.message,submitMyTime:async x=>{calls.push(x);return {id:'synthetic-receipt'}},startMyTask:async()=>{throw Error('START_NOT_ALLOWED')},JalaliDatePicker:({value,min,max,disabled})=>React.createElement('input',{'data-testid':'date',value,min,max,disabled,readOnly:true})}
+ const ports={React,useState,useRef,useEffect,useLayoutEffect,fa:new Intl.NumberFormat('fa-IR'),...contract,...retry,formatTaskSchedule,unifiedPeerApi:{submitWindowReport:async p=>{calls.push({kind:'fresh',...p});return {id:'synthetic-window-receipt',status:'submitted',replayed:false}},submitWindowCorrection:async p=>{calls.push({kind:'correction',...p});return {id:'synthetic-correction',status:'submitted',replayed:false}}},today:()=> '2026-11-26',shift:()=> '2026-08-28',pretty:x=>x,minutes:x=>String(x),unitLabels:{library:'library'},stateLabels:{},extraTimeReasons:{other:'other'},trapModalTab:()=>{},readableError:e=>e.message,submitMyTime:async x=>{calls.push(x);return {id:'synthetic-receipt'}},startMyTask:async()=>{throw Error('START_NOT_ALLOWED')},JalaliDatePicker:({value,min,max,disabled})=>React.createElement('input',{'data-testid':'date',value,min,max,disabled,readOnly:true})}
  Card=new Function(...Object.keys(ports),code+'\nreturn WorkerTaskCard;')(...Object.values(ports))
 })
 after(()=>{dom?.window.close();for(const k of ['window','document','HTMLElement','HTMLDialogElement','IS_REACT_ACT_ENVIRONMENT'])delete globalThis[k]})
@@ -59,4 +60,17 @@ test('unresolved prerequisite blocks new report, but exact uncertain receipt ret
  const payload={taskId:base.id,date:'2026-11-25',minutes:30,note:'original',extraReasonCode:null,extraReasonText:null},key='synthetic-blocked-replay'
  const retry=await mount(task,'',new Map([[base.id,{reviewCycle:'',clientSubmissionId:key,submissionPayload:payload}]]))
  try{await retry.open();assert.equal(retry.submit().disabled,false);await retry.send();assert.deepEqual(calls,[{...payload,clientSubmissionId:key}])}finally{await retry.cleanup()}
+})
+
+test('window report uses revision, exact real date and window writer; draining keeps reads only',async()=>{
+ const win={...base,schedule_kind:'single_report_window',planned_date:null,window_start:'2026-11-24',window_end:'2026-11-26',window_revision:2,report_contract:null,window_contract:{standard_minutes:60,minimum_minutes:60,maximum_minutes:1440,extra_reason_above_minutes:60,can_start:true,fresh_ranges:[{date_min:'2026-11-24',date_max:'2026-11-26',deadline:'2026-12-03'}],correction:null}}
+ const ui=await mount(win)
+ try{
+  await ui.render({contractVersion:2,windowReleaseState:'typed_draining'})
+  assert.equal(ui.host.querySelector('.ow-worker-report-trigger').disabled,true)
+  await ui.render({windowReleaseState:'typed_ready'});await ui.open()
+  assert.equal(ui.form().querySelector('[data-testid=date]').value,'2026-11-26')
+  await ui.send()
+  assert.equal(calls.length,1);assert.equal(calls[0].kind,'fresh');assert.equal(calls[0].revision,2);assert.equal(calls[0].date,'2026-11-26')
+ }finally{await ui.cleanup()}
 })

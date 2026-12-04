@@ -1,6 +1,7 @@
 // SWTB22-D6A: one manager-authorized scoped projection shared by the UI and
 // the Excel file. No RPC, client clock, permission lookup or business mutation.
 // Never promote pending/rejected minutes to approved minutes.
+import {taskSchedule,formatTaskSchedule,taskScheduleSortKey} from './taskSchedule.mjs'
 export function safeExcelText(value){
  if(value===null||value===undefined)return ''
  const text=String(value)
@@ -34,8 +35,9 @@ export function managerHistoryProjection(scoped,{
   const requested=validMinutes(entry.reported_minutes)
   const approved=entry.review_state==='approved'?validMinutes(entry.approved_minutes):null
   const date=entry.work_date||''
+  const reportOrigin=entry.report_origin==='manager_prior_work'?'manager_prior_work':entry.report_origin==='worker'?'worker':null
   const row={
-   key:'report:'+entry.id,kind,reportId:entry.id,taskId:entry.task_id||'',
+   key:'report:'+entry.id,kind,reportId:entry.id,taskId:entry.task_id||'',reportOrigin,
    workerName:worker?.name||'دانشجوکار نامشخص',
    workerId:entry.worker_id||'',
    unit:task?.unit?unitLabels[task.unit]||task.unit:'واحد کار نامشخص',
@@ -66,7 +68,8 @@ export function managerHistoryProjection(scoped,{
     workerName:worker?.name||'دانشجوکار نامشخص',workerId:task.worker_id||'',
     unit:task?.unit?unitLabels[task.unit]||task.unit:'واحد کار نامشخص',
     unitCode:task?.unit||'',taskTitle:task?.title||'کار بدون عنوان',
-    date:task.planned_date||'',dateText:task.planned_date?dateLabel(task.planned_date):'تاریخ برنامه نامشخص',
+    date:taskSchedule(task)?.kind==='legacy_day'?task.planned_date:'',
+    scheduleStart:taskScheduleSortKey(task),dateText:formatTaskSchedule(task,dateLabel),
     estimateMinutes:validMinutes(task.estimate_minutes),
     requestedMinutes:null,approvedMinutes:null,
     status:'بدون گزارش',reviewState:'without_report',
@@ -84,7 +87,7 @@ export function managerHistoryProjection(scoped,{
   (b.date||'').localeCompare(a.date||'')||
   String(b.reportId).localeCompare(String(a.reportId)))
  const withoutReports=records.filter(r=>r.kind==='unreported').sort((a,b)=>
-  (b.date||'').localeCompare(a.date||'')||
+  (b.scheduleStart||'').localeCompare(a.scheduleStart||'')||
   String(b.taskId).localeCompare(String(a.taskId)))
  const approved=recentReports.filter(r=>r.reviewState==='approved')
  return {
@@ -113,7 +116,7 @@ export function managerHistoryExportMetadata(filters={},{
   ['وضعیت گزارش',filters.review?(filters.review==='without_report'?'کار بدون گزارش':reviewLabels[filters.review]||filters.review):'همه وضعیت‌ها'],
   ['از تاریخ فعالیت',makeDate(filters.from)],
   ['تا تاریخ فعالیت',makeDate(filters.to)],
-  ['توضیح تاریخ','تاریخ گزارش، تاریخ واقعی فعالیت است؛ برای کار بدون گزارش، تاریخ برنامه‌ریزی‌شده ثبت می‌شود.'],
+  ['توضیح تاریخ','تاریخ گزارش، تاریخ واقعی فعالیت است؛ برای کار بدون گزارش، روز یا بازه برنامه‌ریزی‌شده نمایش داده می‌شود و تاریخ انجام کار محسوب نمی‌شود.'],
   ['تفکیک دقیقه','ساعت درخواستی و برآوردی هرگز معادل ساعت تأییدشده نیستند.'],
   ['اعتبار جمع','جمع ساعت‌های تأییدشده فقط از گزارش‌هایی با وضعیت «تأییدشده» محاسبه می‌شود.'],
   ['دامنه مقایسه','این خروجی ممکن است با آمار تمام‌دوره سرور یا سهمیه نیمسال تفاوت داشته باشد؛ این اعداد نباید به‌جای هم استفاده شوند.'],
@@ -136,7 +139,8 @@ export const MANAGER_HISTORY_COLUMNS=[
 ]
 export function managerHistoryExcelRows(projection){
  return projection.records.map(row=>({
-  kindLabel:row.kind==='unreported'?'کار بدون گزارش':row.kind==='orphan'?'گزارش با کار نامشخص':'گزارش فعالیت',
+  kindLabel:(row.kind==='unreported'?'کار بدون گزارش':row.kind==='orphan'?'گزارش با کار نامشخص':'گزارش فعالیت')+
+   (row.reportOrigin==='manager_prior_work'?' — ثبت مدیر (کار پیشین)':''),
   workerName:safeExcelText(row.workerName),
   unit:safeExcelText(row.unit),taskTitle:safeExcelText(row.taskTitle),
   dateText:safeExcelText(row.dateText),

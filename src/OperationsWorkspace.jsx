@@ -5,6 +5,7 @@ import {WorkerGuideWelcome,WorkerGuideSpotlight} from './WorkerGuide.jsx'
 import {workerGuideStorageKey,workerGuideSessionStorageKey,shouldAutoOfferWorkerGuide,suppressWorkerGuideAutoOffers} from './lib/workerGuide.mjs'
 import { trapModalTab } from './lib/dialogFocusTrap.mjs'
 import { readWorkerPolicySnapshot } from './lib/workerPolicySnapshot.mjs'
+import {taskSchedule,taskScheduleIntersects,taskScheduleSortKey,formatTaskSchedule} from './lib/taskSchedule.mjs'
 import {workerReportContract,workerCorrection,initialWorkerReport,reportInputAllowed,reportDateAllowed,latestWorkerReport,workerPrerequisiteStatus} from './lib/workerReportContract.mjs'
 import {canonicalPresencePayload,createPresenceAttemptLedger,interpretPresenceReceipt,workerPresenceItems,managerPresenceItems} from './lib/presenceChanges.mjs'
 import {requestPresenceChange,listPresenceChanges} from './lib/presenceChangesApi.js'
@@ -34,6 +35,7 @@ import {useUnifiedPeerCalendar} from './lib/useUnifiedPeerCalendar.js'
 import { projectDayPresence } from './lib/presenceDayProjection.mjs'
 import {presenceReviewTiming} from './lib/presenceReviewTiming.mjs'
 import TaskAssignmentEditor from './components/TaskAssignmentEditor'
+import WindowManagerTaskActions from './components/WindowManagerTaskActions.jsx'
 import TaskPrerequisiteEditor from './components/TaskPrerequisiteEditor.jsx'
 import TeamScheduleOverview from './components/TeamScheduleOverview'
 import TermBudgetPanel from './components/TermBudgetPanel'
@@ -57,6 +59,7 @@ import { getAdminWorkV2,getMyWorkV2,getMyWorkerProfileV2,getMyProfileChangeReque
 
 // Explicit opt-in only after the matching backend is installed and accepted.
 const workerPolicyReleaseEnabled=import.meta.env?.VITE_SWTB23_WORKER_POLICY_RELEASE==='true'
+const windowReleaseEnabled=import.meta.env?.VITE_SWTB_REV05_WINDOW_RELEASE==='true'
 const fa = new Intl.NumberFormat('fa-IR')
 const dLabel = new Intl.DateTimeFormat('fa-IR-u-ca-persian',{
   dateStyle:'medium', timeZone:'UTC',
@@ -690,7 +693,7 @@ function ScheduleEditor({workerId,onSaved,data,onPlanAssignment,initialDate='',s
           const daily=projectDayPresence(calendarData,workerId,day.date)
           const hasException=['replacement','unavailable'].includes(daily.kind)
           const tasks=(calendarData.tasks||[]).filter(t=>t.worker_id===workerId
-            &&t.planned_date===day.date&&t.state!=='cancelled')
+            &&taskScheduleIntersects(t,day.date,day.date)&&t.state!=='cancelled')
           const timings=daily.windows.map(w=>w.start+'–'+w.end).join('، ')
           const heading=daily.kind==='unavailable'?'عدم حضور':
             daily.kind==='replacement'?'تغییر موقت':'برنامه ثابت'
@@ -715,7 +718,7 @@ function ScheduleEditor({workerId,onSaved,data,onPlanAssignment,initialDate='',s
               className="ow-unified-peer-month-count">
               {n(peerMonthCounts.get(day.date))} همکار دارای برنامه
             </small>}
-            {tasks.slice(0,2).map(t=><small className="ow-day-task" key={t.id} title={t.title}>{t.title}</small>)}
+            {tasks.slice(0,2).map(t=><small className="ow-day-task" key={t.id} title={t.title}>{t.schedule_kind==='single_report_window'?'بازه: ':''}{t.title}</small>)}
             {tasks.length>2&&<small className="ow-task-count">+{n(tasks.length-2)} کار</small>}
           </button>
         })}
@@ -764,9 +767,9 @@ function ScheduleEditor({workerId,onSaved,data,onPlanAssignment,initialDate='',s
               'برنامه فعلی: '+current.windows.map(w=>w.start+'–'+w.end).join('، ')
           })()}
         </p>
-        {(calendarData.tasks||[]).some(t=>t.worker_id===workerId&&t.planned_date===selectedDate)&&
+        {(calendarData.tasks||[]).some(t=>t.worker_id===workerId&&taskScheduleIntersects(t,selectedDate,selectedDate))&&
           <div className="ow-selected-day-tasks"><b>کارهای این تاریخ</b>
-            {(calendarData.tasks||[]).filter(t=>t.worker_id===workerId&&t.planned_date===selectedDate)
+            {(calendarData.tasks||[]).filter(t=>t.worker_id===workerId&&taskScheduleIntersects(t,selectedDate,selectedDate))
               .map(t=><div key={t.id}><strong>{t.title}</strong>
                 <small>{stateLabels[t.state]||t.state} · {minutes(t.estimate_minutes)}</small></div>)}
           </div>}
@@ -829,9 +832,12 @@ function ScheduleEditor({workerId,onSaved,data,onPlanAssignment,initialDate='',s
     </div>
   </div>
 }
-function ApprovalCard({entry,task,worker,onDone,focused=false}) {
+function ApprovalCard({entry,task,worker,onDone,focused=false,windowActions=null}) {
   const standard=Number(task?.estimate_minutes ?? entry.reported_minutes)
   const missingTask=!task
+  const windowTask=task?.schedule_kind==='single_report_window'
+  const windowBlocked=windowTask&&!windowActions?.ready
+  const [correctionDeadline,setCorrectionDeadline]=useState('')
   const requested=Number(entry.reported_minutes)
   const asksExtra=requested>standard
   const [approved,setApproved]=useState(String(Math.min(standard,requested)))
@@ -844,11 +850,12 @@ function ApprovalCard({entry,task,worker,onDone,focused=false}) {
   const approvalNeedsReason=Number(approved)!==requested || Number(approved)>standard
   const act=async decision=>{
     // Prevent rapid double clicks before React can commit disabled=true.
-    if(decisionLock.current)return
+    if(decisionLock.current||windowBlocked||windowTask&&decision==='changes_requested'&&!correctionDeadline)return
     decisionLock.current=true
     setBusy(true);setError('');setNotice('')
     try{
-      await reviewWorkerTime({entryId:entry.id,decision,approvedMinutes:approved,note})
+      if(windowTask)await windowActions.submit('reviewWindowReport',{entryId:entry.id,revision:task.window_revision,decision,approvedMinutes:decision==='approved'?Number(approved):null,note:note.trim()||null,correctionDeadline:decision==='changes_requested'?correctionDeadline:null})
+      else await reviewWorkerTime({entryId:entry.id,decision,approvedMinutes:approved,note})
       setCommitted(true)
       setNotice('تصمیم در سرور ثبت شد؛ در حال دریافت فهرست تازه…')
       // A post-commit refresh failure is NOT a failed server decision.
@@ -860,7 +867,7 @@ function ApprovalCard({entry,task,worker,onDone,focused=false}) {
       }
     }catch(e){
       decisionLock.current=false
-      setError(readableError(e))
+      setError(windowTask?(e?.code?'تصمیم توسط سرور رد شد. اطلاعات را بررسی کنید.':'نتیجه قطعی نیست؛ ابتدا فهرست را بازخوانی کنید و با همان اطلاعات اقدام کنید.'):readableError(e))
     }finally{setBusy(false)}
   }
   const Detail=focused?'div':'details'
@@ -889,14 +896,15 @@ function ApprovalCard({entry,task,worker,onDone,focused=false}) {
         <input maxLength={1000} value={note} onChange={e=>setNote(e.target.value)}/>
       </label>
     </div>
+    {windowTask&&<label className="report-field"><span>مهلت اصلاح (فقط برای درخواست اصلاح)</span><JalaliDatePicker value={correctionDeadline} min={today()} onChange={setCorrectionDeadline} ariaLabel="مهلت اصلاح گزارش" disabled={windowBlocked||busy||committed}/></label>}
     <div className="ow-actions">
       <button className="report-btn report-btn--primary" type="button"
-        disabled={busy||committed||missingTask||approved===''||!Number.isInteger(Number(approved))||Number(approved)<0||Number(approved)>requested||(approvalNeedsReason&&!note.trim())}
+        disabled={busy||committed||missingTask||windowBlocked||approved===''||!Number.isInteger(Number(approved))||Number(approved)<0||Number(approved)>requested||(approvalNeedsReason&&!note.trim())}
         onClick={()=>act('approved')}>تأیید ساعت</button>
       <button className="report-btn report-btn--light" type="button"
-        disabled={busy||committed||missingTask||!note.trim()} onClick={()=>act('changes_requested')}>نیازمند اصلاح</button>
+        disabled={busy||committed||missingTask||windowBlocked||!note.trim()||windowTask&&(!correctionDeadline||note.trim().length>500)} onClick={()=>act('changes_requested')}>نیازمند اصلاح</button>
       <button className="report-btn report-btn--light" type="button"
-        disabled={busy||committed||missingTask||!note.trim()} onClick={()=>act('rejected')}>رد گزارش</button>
+        disabled={busy||committed||missingTask||windowBlocked||!note.trim()} onClick={()=>act('rejected')}>رد گزارش</button>
     </div>
     {notice&&<p role="status" className="ow-muted">{notice}</p>}
     {error&&<div className="report-alert report-alert--error" role="alert">{error}</div>}
@@ -909,7 +917,7 @@ async function exportOpsExcelLegacy(data, filteredToOneWorker=false) {
   const sh=wb.addWorksheet('کارها و ساعات',{views:[{rightToLeft:true}]})
   sh.columns=[
     {header:'دانشجوکار',key:'name',width:25},{header:'واحد',key:'unit',width:20},
-    {header:'عنوان کار',key:'task',width:34},{header:'تاریخ فعالیت',key:'date',width:21},
+    {header:'عنوان کار',key:'task',width:34},{header:'تاریخ واقعی یا برنامه (بدون گزارش)',key:'date',width:21},
     {header:'زمان برآوردی (دقیقه)',key:'estimate',width:24},
     {header:'زمان درخواستی (دقیقه)',key:'reported',width:25},
     {header:'زمان تأییدشده (دقیقه)',key:'approved',width:25},
@@ -922,10 +930,10 @@ async function exportOpsExcelLegacy(data, filteredToOneWorker=false) {
     const worker=data.workers?.find(w=>w.id===task.worker_id)
     const entries=(data.time_entries||[]).filter(e=>e.task_id===task.id)
     if(!entries.length) sh.addRow({name:worker?.name||'',unit:unitLabels[task.unit],
-      task:task.title,date:pretty(task.planned_date),estimate:task.estimate_minutes,review:'بدون گزارش'})
+      task:task.title,date:formatTaskSchedule(task,pretty),estimate:task.estimate_minutes,review:'بدون گزارش'})
     for(const entry of entries) sh.addRow({
       name:worker?.name||'',unit:unitLabels[task.unit],task:task.title,
-      date:pretty(entry.work_date||task.planned_date),estimate:task.estimate_minutes,
+      date:entry.work_date?pretty(entry.work_date):(task.schedule_kind==='single_report_window'?'نامشخص':formatTaskSchedule(task,pretty)),estimate:task.estimate_minutes,
       reported:entry.reported_minutes,
       approved:entry.review_state==='approved'?entry.approved_minutes:'',
       review:reviewLabels[entry.review_state] || entry.review_state,
@@ -1039,7 +1047,7 @@ function ProfileChangeReview({request,worker,onDone}) {
  </article>
 }
 function ManagerWorkerProfile({data,selectedId,onChange,onDone,focusedReview=false,
-  loadOriginalCandidates,loading=false}) {
+  loadOriginalCandidates,loading=false,windowActions=null}) {
   const workers=data.workers||[]
   const [query,setQuery]=useState('')
   const [originalSnapshot,setOriginalSnapshot]=useState(null)
@@ -1111,13 +1119,13 @@ function ManagerWorkerProfile({data,selectedId,onChange,onDone,focusedReview=fal
       </div>
       <details className="ow-profile-fold"><summary>کارهای در جریان · {n(ongoing.length)}</summary>
         <div className="ow-profile-mini-list">
-          {ongoing.map(t=><div key={t.id}><b>{t.title}</b><small>{pretty(t.planned_date)} · {stateLabels[t.state]||t.state}</small></div>)}
+          {ongoing.map(t=><div key={t.id}><b>{t.title}</b><small>{formatTaskSchedule(t,pretty)} · {stateLabels[t.state]||t.state}</small></div>)}
           {!ongoing.length&&<p className="ow-muted">کاری در جریان نیست.</p>}
         </div>
       </details>
       <details className="ow-profile-fold"><summary>کارهای تکمیل‌شده · {n(completed.length)}</summary>
         <div className="ow-profile-mini-list">
-          {completed.map(t=><div key={t.id}><b>{t.title}</b><small>{pretty(t.planned_date)}</small></div>)}
+          {completed.map(t=><div key={t.id}><b>{t.title}</b><small>{formatTaskSchedule(t,pretty)}</small></div>)}
           {!completed.length&&<p className="ow-muted">کاری تکمیل نشده است.</p>}
         </div>
       </details>
@@ -1139,14 +1147,14 @@ function ManagerWorkerProfile({data,selectedId,onChange,onDone,focusedReview=fal
          renderReview={item=>item.kind==='profile'
           ?<ProfileChangeReview key={item.key} request={item.request} worker={selected}
             onDone={onDone}/>
-          :<ApprovalCard key={item.key} entry={item.entry} worker={selected}
+          :<ApprovalCard windowActions={windowActions} key={item.key} entry={item.entry} worker={selected}
             task={item.task} onDone={onDone} focused/>}/>
        </div>:<details open className="ow-profile-fold">
         <summary>نیازمند رسیدگی · {n(changeQueue.length+timeQueue.length)}</summary>
         <div className="ow-profile-action-list">
           {changeQueue.map(r=><ProfileChangeReview key={r.id} request={r}
             worker={selected} onDone={onDone}/>)}
-          {timeQueue.map(e=><ApprovalCard key={e.id} entry={e}
+          {timeQueue.map(e=><ApprovalCard windowActions={windowActions} key={e.id} entry={e}
             worker={selected} task={taskById.get(e.task_id)} onDone={onDone}/>)}
         </div>
       </details>)}
@@ -1407,7 +1415,7 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
     reportByTask.get(entry.task_id).push(entry)
   }
   const taskById=new Map(allTasks.map(task=>[task.id,task]))
-  const todayTasks=(data.tasks||[]).filter(t=>t.planned_date===today()&&t.state!=='cancelled')
+  const todayTasks=(data.tasks||[]).filter(t=>taskScheduleIntersects(t,today(),today())&&t.state!=='cancelled')
   const pending=(data.time_entries||[]).filter(e=>e.review_state==='submitted')
   const pendingProfileChanges=(data.profile_requests||[]).filter(r=>r.review_state==='pending')
   const focusedReview=hideSectionTabs&&focusDecisionsUIEnabled
@@ -1521,7 +1529,7 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
       renderOtherReview={item=>item.kind==='profile'
         ?<ProfileChangeReview key={item.key} request={item.request}
           worker={item.worker} onDone={refresh}/>
-        :<ApprovalCard key={item.key} entry={item.entry} task={item.task}
+        :<ApprovalCard windowActions={assignmentReceiptPort?.windowActions} key={item.key} entry={item.entry} task={item.task}
           worker={item.worker} focused onDone={refresh}/>}
       onCreateTask={()=>{setView('tasks');if(focusedTasks&&!loading&&active.length>0)setTaskEditorOpen(true)}}
       onEffectiveChange={refresh}/>}
@@ -1539,12 +1547,12 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
        renderReview={item=>item.kind==='profile'
         ?<ProfileChangeReview key={item.key} request={item.request}
           worker={item.worker} onDone={refresh}/>
-        :<ApprovalCard key={item.key} entry={item.entry} task={item.task}
+        :<ApprovalCard windowActions={assignmentReceiptPort?.windowActions} key={item.key} entry={item.entry} task={item.task}
           worker={item.worker} focused onDone={refresh}/>}/>
        :<div className="ow-inbox-items">
         {pendingProfileChanges.map(r=><ProfileChangeReview key={r.id} request={r}
           worker={workers.find(w=>w.id===r.worker_id)} onDone={refresh}/>)}
-        {pending.map(e=><ApprovalCard key={e.id} entry={e}
+        {pending.map(e=><ApprovalCard windowActions={assignmentReceiptPort?.windowActions} key={e.id} entry={e}
           task={taskById.get(e.task_id)} worker={workers.find(w=>w.id===e.worker_id)}
           onDone={refresh}/>)}
       </div>}
@@ -1621,7 +1629,7 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
               <div className="ow-item-header"><strong>{t.title}</strong>
                 <span className="ow-status">{detail.label}</span>
               </div>
-              <small>{label(t.worker_id,workers)} · واحد کار: {unitLabels[t.unit]||t.unit||'نامشخص'} · {pretty(t.planned_date)} · زمان استاندارد: {minutes(t.estimate_minutes)}</small>
+              <small>{label(t.worker_id,workers)} · واحد کار: {unitLabels[t.unit]||t.unit||'نامشخص'} · {formatTaskSchedule(t,pretty)} · زمان استاندارد: {minutes(t.estimate_minutes)}</small>
               {(detail.waitingCount>0||detail.approvedMinutes>0)&&<div className="ow-task-progress">
                 {detail.waitingCount>0&&<span>{n(detail.waitingCount)} گزارش منتظر تأیید</span>}
                 {detail.approvedMinutes>0&&<span>زمان تأییدشده: {exactDuration(detail.approvedMinutes)}</span>}
@@ -1630,11 +1638,12 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
                 <summary>جزئیات</summary>
                 <p className="ow-muted">{detail.step===null?'وضعیت لغوشده یا نامشخص':`مرحله ${n(detail.step)} از ۴ · ${detail.label}`}
                   {' · '}{n(detail.reportCount)} گزارش ثبت‌شده</p>
-                {workerPolicyReleaseEnabled&&<button type="button" className="report-btn report-btn--light" aria-expanded={prerequisiteTaskId===t.id}
+                {workerPolicyReleaseEnabled&&t.schedule_kind!=='single_report_window'&&<button type="button" className="report-btn report-btn--light" aria-expanded={prerequisiteTaskId===t.id}
                   onClick={()=>setPrerequisiteTaskId(prev=>prev===t.id?null:t.id)}>پیش‌نیازهای این وظیفه</button>}
-                {workerPolicyReleaseEnabled&&prerequisiteTaskId===t.id&&<TaskPrerequisiteEditor key={t.id} task={t} tasks={allTasks}
+                {workerPolicyReleaseEnabled&&t.schedule_kind!=='single_report_window'&&prerequisiteTaskId===t.id&&<TaskPrerequisiteEditor key={t.id} task={t} tasks={allTasks}
                   workerLabel={id=>label(id,workers)} formatDate={pretty}
                   read={unifiedPeerApi.getTaskPrerequisites} write={unifiedPeerApi.setTaskPrerequisites}/>}
+                {t.schedule_kind==='single_report_window'&&<WindowManagerTaskActions task={t} reports={reportByTask.get(t.id)||[]} actions={assignmentReceiptPort?.windowActions} onSaved={refresh} />}
               </details>
               {t.short_notice&&<p className="ow-warning">واگذاری کوتاه‌مدت: {t.short_notice_reason}</p>}
             </article>
@@ -1704,10 +1713,10 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
       {focusedReview?<FocusedReviewQueue items={approvalReviewItems.slice(0,approvalsShown)}
         label="صف بررسی گزارش‌های ساعت"
         emptyText={pending.length?'گزارشی مطابق فیلتر انتخاب‌شده وجود ندارد.':'گزارشی منتظر بررسی نیست.'}
-        renderReview={item=><ApprovalCard key={item.key} entry={item.entry}
+        renderReview={item=><ApprovalCard windowActions={assignmentReceiptPort?.windowActions} key={item.key} entry={item.entry}
          task={item.task} worker={item.worker} onDone={refresh} focused/>}/>
        :<div className="ow-list ow-approval-results">
-        {visibleApprovals.slice(0,approvalsShown).map(e=><ApprovalCard key={e.id} entry={e}
+        {visibleApprovals.slice(0,approvalsShown).map(e=><ApprovalCard windowActions={assignmentReceiptPort?.windowActions} key={e.id} entry={e}
           task={taskById.get(e.task_id)}
           worker={workers.find(w=>w.id===e.worker_id)} onDone={refresh}/>)}
         {!visibleApprovals.length&&<p className="ow-muted">
@@ -1750,7 +1759,7 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
 
     </section>}
 
-    {view==='profiles'&&<ManagerWorkerProfile data={data} selectedId={profileWorkerId}
+    {view==='profiles'&&<ManagerWorkerProfile windowActions={assignmentReceiptPort?.windowActions} data={data} selectedId={profileWorkerId}
       onChange={setProfileWorkerId} onDone={refresh} focusedReview={focusedReview}
       loading={loading} loadOriginalCandidates={loadOriginalCandidates}/>} 
     {assignmentDialogDate&&<dialog ref={assignmentDialogRef} className="ow-assignment-dialog"
@@ -1931,7 +1940,7 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
               <span className="ow-status">{stateLabels[task.state]||task.state}</span>
             </div>
             <small>{label(task.worker_id,workers)} · {unitLabels[task.unit]||task.unit||'واحد نامشخص'}
-              {' · '}برنامه: {pretty(task.planned_date)} · برآورد: {minutes(task.estimate_minutes)}</small>
+              {' · '}برنامه: {formatTaskSchedule(task,pretty)} · برآورد: {minutes(task.estimate_minutes)}</small>
           </article>)}
         </div>
         {focusedHistory&&historyWithoutReport.length>historyUnreportedShown&&
@@ -1950,13 +1959,15 @@ export function AdminOperations({ navigation, setNavigation, refreshRevision = 0
     </section>}
   </div>
 }
-function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false,actionLedger,reviewCycle,contractVersion,serverToday}) {
+function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false,actionLedger,reviewCycle,contractVersion,serverToday,windowReleaseState}) {
   const acknowledged=actionLedger.get(task.id)
   const sameReviewCycle=acknowledged?.reviewCycle===reviewCycle
   // When tab navigation temporarily remounts an uncertain report, restore
   // the exact original payload paired with its existing idempotency key.
   const initialAttempt=sameReviewCycle?acknowledged?.submissionPayload:null
-  const v3=contractVersion===1
+  const v3=contractVersion===1||contractVersion===2
+  const windowTask=contractVersion===2&&task.schedule_kind==='single_report_window'
+  const windowWriteAllowed=!windowTask||windowReleaseState==='typed_ready'
   const contract=v3?workerReportContract(task):null
   const dependency=v3?workerPrerequisiteStatus(task):{blocked:false,unresolved:0,valid:false}
   const correction=v3?workerCorrection(task):null
@@ -2018,14 +2029,15 @@ function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false
   const requiresExtraReason=requestExtra&&requestedMinutes>standard
   const customCreditAllowed=Boolean(contract&&contract.minimum_minutes<standard)
   const priorPayload=sameReviewCycle&&!acknowledged?.report?acknowledged?.submissionPayload:null
-  const nextDraft=canonicalWorkerReportPayload({taskId:task.id,date,minutes:requestedMinutes,note,extraReasonCode:requiresExtraReason?reasonCode:null,extraReasonText:requiresExtraReason?reasonText.trim():null})
+  const windowIdentity=windowTask?{revision:task.window_revision,grantId:contract?.correction?.grant_id||null}:{}
+  const nextDraft=canonicalWorkerReportPayload({taskId:task.id,date,minutes:requestedMinutes,note,extraReasonCode:requiresExtraReason?reasonCode:null,extraReasonText:requiresExtraReason?reasonText.trim():null,...windowIdentity})
   const exactRetry=Boolean(priorPayload&&sameWorkerReportPayload(priorPayload,nextDraft))
-  const extraValid=v3?(exactRetry||reportInputAllowed(task,date,requestedMinutes,reasonCode,reasonText)):!requestExtra || (
+  const extraValid=windowWriteAllowed&&(v3?(exactRetry||reportInputAllowed(task,date,requestedMinutes,reasonCode,reasonText)):!requestExtra || (
     Number.isInteger(requestedMinutes)&&requestedMinutes>standard&&requestedMinutes<=1440
     && Boolean(reasonCode)&&reasonText.trim().length>=10&&reasonText.trim().length<=600
-  )
+  ))
   const perform=async (fn,kind)=>{
-    if(dependency.blocked&&(kind==='start'||!exactRetry))return
+    if(!windowWriteAllowed||dependency.blocked&&(kind==='start'||!exactRetry))return
     const previous=actionLedger.get(task.id)
     if(actionLock.current||(kind==='report'&&(reportCommitted||
        (previous?.reviewCycle===reviewCycle&&previous?.report)))
@@ -2034,7 +2046,8 @@ function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false
     actionLock.current=true
     setBusy(true);setError('');setNotice('')
     try{
-      await fn()
+      const receipt=await fn()
+      if(windowTask&&(kind==='report'?(!receipt?.id||!['submitted','approved','changes_requested','rejected'].includes(receipt.status)||typeof receipt.replayed!=='boolean'):(receipt?.ok!==true||receipt.id!==task.id||receipt.state!=='in_progress')))throw Error('WINDOW_RECEIPT_UNCONFIRMED')
       const prior=actionLedger.get(task.id)
       actionLedger.set(task.id,{
         ...(prior?.reviewCycle===reviewCycle?prior:{}),
@@ -2075,7 +2088,7 @@ function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false
       <div className="ow-item-header"><strong>{task.title}</strong>
         <span className="ow-status">{stateLabels[task.state]||'وضعیت نامشخص'}</span>
       </div>
-      <small>واحد فعالیت: {unitLabels[task.unit]||task.unit||'نامشخص'} · {pretty(task.planned_date)} · زمان استاندارد: {minutes(standard)}</small>
+      <small>واحد فعالیت: {unitLabels[task.unit]||task.unit||'نامشخص'} · {formatTaskSchedule(task,pretty)} · زمان استاندارد: {minutes(standard)}</small>
       {task.collaborators?.length>0&&<small className="ow-task-collaborators">
         با همکاری: {task.collaborators.map(x=>x.name).join('، ')}
       </small>}
@@ -2084,12 +2097,13 @@ function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false
       data-task-inspect={task.id} aria-expanded={inspected}
       onClick={onInspect}>مشاهدهٔ جزئیات</button>
     {ready&&dependency.blocked&&<small role="status" className="ow-muted">{dependency.valid?`در انتظار تکمیل ${fa.format(dependency.unresolved)} پیش‌نیاز`:'وضعیت پیش‌نیازها نامشخص است؛ وضعیت را تازه‌سازی کنید.'}</small>}
+    {ready&&!windowWriteAllowed&&<small role="status" className="ow-muted">سامانه در وضعیت نگهداری است؛ مشاهده اطلاعات ممکن است اما اقدام جدید ثبت نمی‌شود.</small>}
     {ready&&<>
       <div className="ow-worker-action-launch">
         <button type="button" ref={reportTriggerRef}
           className="report-btn report-btn--light ow-worker-report-trigger"
           aria-haspopup="dialog" aria-controls={`ow-worker-report-dialog-${task.id}`}
-          disabled={busy||reportCommitted||(dependency.blocked&&!priorPayload)}
+          disabled={busy||reportCommitted||!windowWriteAllowed||(dependency.blocked&&!priorPayload)}
           onClick={()=>setReportOpen(true)}>
           {task.state==='needs_changes'?'اصلاح و ارسال گزارش':'ثبت انجام کار'}
         </button>
@@ -2106,7 +2120,7 @@ function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false
               id={`ow-worker-report-heading-${task.id}`}>
               {task.state==='needs_changes'?'اصلاح و ارسال گزارش':'ثبت انجام کار'}
             </h3>
-            <p className="ow-muted">{task.title} · {unitLabels[task.unit]||task.unit||'واحد کار نامشخص'} · تاریخ برنامه‌ریزی: {pretty(task.planned_date)}</p>
+            <p className="ow-muted">{task.title} · {unitLabels[task.unit]||task.unit||'واحد کار نامشخص'} · تاریخ برنامه‌ریزی: {formatTaskSchedule(task,pretty)}</p>
           </div>
           <button type="button" className="ow-worker-report-dialog__close"
             disabled={busy} aria-label="بستن پنجره ثبت کار"
@@ -2126,6 +2140,7 @@ function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false
         taskId:task.id,date,minutes:requestedMinutes,note,
         extraReasonCode:requiresExtraReason?reasonCode:null,
         extraReasonText:requiresExtraReason?reasonText.trim():null,
+        ...windowIdentity,
       })
       const prior=actionLedger.get(task.id)
       const previousPayload=prior?.reviewCycle===reviewCycle
@@ -2140,8 +2155,9 @@ function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false
         reviewCycle,clientSubmissionId:keyRef.current,
         submissionPayload:savedPayload,
       })
+      const sendLegacy=()=>submitMyTime({...savedPayload,clientSubmissionId:keyRef.current})
       void perform(
-        ()=>submitMyTime({...savedPayload,clientSubmissionId:keyRef.current}),
+        windowTask?()=>(savedPayload.grantId?unifiedPeerApi.submitWindowCorrection({...savedPayload,clientSubmissionId:keyRef.current}):unifiedPeerApi.submitWindowReport({...savedPayload,clientSubmissionId:keyRef.current})):sendLegacy,
         'report')
     }}>
       <div className="ow-fields ow-fields--two">
@@ -2210,8 +2226,8 @@ function WorkerTaskCard({task,onSaved,onReportAccepted,onInspect,inspected=false
           disabled={busy||reportCommitted||!extraValid}>
           {requiresExtraReason?'ارسال درخواست زمان بیشتر':correction?'ارسال گزارش اصلاح‌شده':'ارسال گزارش انجام کار'}
         </button>
-        {(!v3||task.state==='assigned')&&task.state!=='in_progress'&&<button type="button" className="report-btn report-btn--light"
-          onClick={()=>{void perform(()=>startMyTask(task.id),'start')}} disabled={busy||startCommitted||reportCommitted||dependency.blocked}
+        {(!v3||task.state==='assigned')&&task.state!=='in_progress'&&(!windowTask||contract?.can_start===true)&&<button type="button" className="report-btn report-btn--light"
+          onClick={()=>{void perform(()=>windowTask?unifiedPeerApi.startWindowTask({taskId:task.id,revision:task.window_revision}):startMyTask(task.id),'start')}} disabled={busy||startCommitted||reportCommitted||dependency.blocked||!windowWriteAllowed}
           title="اختیاری؛ برای اعلام وضعیت در حال انجام، بدون ثبت ساعت">شروع کار</button>}
       </div>
       <small className="ow-commit-disclosure">با ارسال این گزارش، انجام کار را اعلام می‌کنید؛ ساعت‌ها پس از تأیید مدیر منظور می‌شوند.</small>
@@ -2714,7 +2730,7 @@ export function WorkerOperations({profile,navigation,setNavigation,refreshRevisi
     const sequence=++readSequence.current
     setLoading(true);setError('')
     try{
-      const result=await readWorkerPolicySnapshot({enabled:workerPolicyReleaseEnabled,readV2:getMyWorkV2,readV3:unifiedPeerApi.getMyWorkV3,workerId:profile.worker_id})
+      const result=await readWorkerPolicySnapshot({enabled:workerPolicyReleaseEnabled,readV2:getMyWorkV2,readV3:unifiedPeerApi.getMyWorkV3,workerId:profile.worker_id,windowEnabled:windowReleaseEnabled,readV4:unifiedPeerApi.getMyWorkV4})
       if(sequence!==readSequence.current||claimSession.current!==session)return
       const scoped=scopeSelfWorkRows(result,profile.worker_id)
       setWorkSnapshot({workerId:profile.worker_id,data:scoped})
@@ -2749,12 +2765,12 @@ export function WorkerOperations({profile,navigation,setNavigation,refreshRevisi
   // An explicit Upcoming filter avoids hiding next-month assignments behind
   // the profile page. It excludes completed/cancelled tasks and never adds
   // overdue work that contradicts the selected future-only interval.
-  const ranged=taskRange==='today'?tasks.filter(t=>t.planned_date===today()):
-    taskRange==='week'?tasks.filter(t=>t.planned_date>=week.start&&t.planned_date<=week.end):
-    taskRange==='month'?tasks.filter(t=>t.planned_date>=month.start&&t.planned_date<=month.end):
-    tasks.filter(t=>t.planned_date>today()&&!['completed','cancelled'].includes(t.state))
-      .sort((a,b)=>a.planned_date.localeCompare(b.planned_date))
-  const overdue=tasks.filter(t=>t.planned_date<today()&&['assigned','in_progress','needs_changes'].includes(t.state))
+  const ranged=taskRange==='today'?tasks.filter(t=>taskScheduleIntersects(t,today(),today())):
+    taskRange==='week'?tasks.filter(t=>taskScheduleIntersects(t,week.start,week.end)):
+    taskRange==='month'?tasks.filter(t=>taskScheduleIntersects(t,month.start,month.end)):
+    tasks.filter(t=>taskSchedule(t)?.start>today()&&!['completed','cancelled'].includes(t.state))
+      .sort((a,b)=>taskScheduleSortKey(a).localeCompare(taskScheduleSortKey(b)))
+  const overdue=tasks.filter(t=>taskSchedule(t)?.end<today()&&['assigned','in_progress','needs_changes'].includes(t.state))
   const byDate=taskRange==='upcoming' ? ranged :
     [...overdue,...ranged.filter(t=>!overdue.some(p=>p.id===t.id))]
   const focusCounts=summarizeWorkerTaskFocus(tasks,today())
@@ -2768,7 +2784,7 @@ export function WorkerOperations({profile,navigation,setNavigation,refreshRevisi
   const focusHeading=focusOptions.find(item=>item[0]===taskView)
   const inspectedTask=!settingsOpen&&section==='tasks'?visible.find(t=>t.id===selectedTaskId):undefined
   const inspectedReport=inspectedTask
-    ?(data.report_contract_version===1?latestWorkerReport(inspectedTask,records,1):records.filter(r=>r.task_id===inspectedTask.id).sort((a,b)=>(b.work_date||'').localeCompare(a.work_date||''))[0]):null
+    ?([1,2].includes(data.report_contract_version)?latestWorkerReport(inspectedTask,records,data.report_contract_version):records.filter(r=>r.task_id===inspectedTask.id).sort((a,b)=>(b.work_date||'').localeCompare(a.work_date||''))[0]):null
   useLayoutEffect(()=>{
     if(inspectedTask)document.getElementById('ow-task-inspector')?.focus({preventScroll:true})
   },[inspectedTask?.id])
@@ -3017,8 +3033,8 @@ export function WorkerOperations({profile,navigation,setNavigation,refreshRevisi
           inspected={selectedTaskId===t.id}
           onReportAccepted={()=>setSubmissionReceipt({workerId:profile.worker_id,title:t.title})}
           actionLedger={acknowledgedActions.current.items}
-          contractVersion={data.report_contract_version} serverToday={data.server_today}
-          reviewCycle={data.report_contract_version===1&&workerCorrection(t)?workerCorrection(t).id:(data.time_entries||[]).filter(e=>e.task_id===t.id
+          contractVersion={data.report_contract_version} serverToday={data.server_today} windowReleaseState={data.window_release_state}
+          reviewCycle={[1,2].includes(data.report_contract_version)&&workerCorrection(t)?workerCorrection(t).id:(data.time_entries||[]).filter(e=>e.task_id===t.id
             &&['changes_requested','rejected'].includes(e.review_state))
             .map(e=>e.id).sort().join('|')}/>)}
         {!visible.length&&<div className="ow-worker-empty" role="status">
@@ -3040,7 +3056,7 @@ export function WorkerOperations({profile,navigation,setNavigation,refreshRevisi
         </div>
         <h4>{inspectedTask.title}</h4>
         <p className="ow-b3-inspector-facts">واحد کار: {unitLabels[inspectedTask.unit]||inspectedTask.unit||'نامشخص'} · {stateLabels[inspectedTask.state]||inspectedTask.state}
-          {' · '}{pretty(inspectedTask.planned_date)}{' · '}
+          {' · '}{formatTaskSchedule(inspectedTask,pretty)}{' · '}
           زمان استاندارد: {minutes(inspectedTask.estimate_minutes)}</p>
         {inspectedTask.instructions
           ?<section><strong>شرح وظیفه</strong><p className="ow-task-full-description">{inspectedTask.instructions}</p></section>

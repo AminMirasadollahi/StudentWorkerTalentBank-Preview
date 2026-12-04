@@ -478,3 +478,24 @@ test('receipt editor without explicit existing-shift cancellation capability sta
   assert.equal(globalThis.__qaDeskCancels.length,0)
  }finally{await m.finish()}
 })
+
+test('actual assignment editor routes an independent window through the scoped port, not legacy day/desk',async()=>{
+ const calls=[]
+ const port={version:3,snapshot:{state:'idle'},submit:()=>assert.fail('legacy assignment'),
+  windowActions:{ready:true,submit:async(method,payload)=>{calls.push({method,payload})}},
+  batchWorkspace:{contextFor:()=>({term:{id:receiptId(50),start_date:'2000-01-01',end_date:'2099-12-31'}})}}
+ const m=await receiptEditorFixture(async()=>assert.fail('legacy writer'),{portOverride:port})
+ try{
+  await m.unit()
+  const mode=labeledField(m.host,'نوع زمان‌بندی')
+  await act(async()=>{mode.value='single_report_window';mode.dispatchEvent(new window.Event('change',{bubbles:true}))})
+  await fill(labeledField(m.host,'عنوان کار'),'عنوان کار بازه‌ای نمونه')
+  await fill(labeledField(m.host,'شرح مورد انتظار'),'شرح نمونه')
+  await m.submit()
+  assert.equal(calls.length,1);assert.equal(calls[0].method,'assignWindowTask')
+  assert.equal(calls[0].payload.start,m.day);assert.equal(calls[0].payload.end,m.day)
+  assert.equal(calls[0].payload.workerId,receiptWorkers[0].id)
+  assert.equal(calls[0].payload.termId,receiptId(50))
+  assert.equal(m.calls.length,0);assert.equal(globalThis.__qaGroupCalls.length,0);assert.equal(globalThis.__qaDeskCalls.length,0)
+ }finally{await m.finish()}
+})

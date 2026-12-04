@@ -1,5 +1,6 @@
 // Staff-only presentation helpers; do not broaden Supabase access.
 // Operate on already-authorized ops_get_operations data without mutating it.
+import {taskScheduleIntersects} from './taskSchedule.mjs'
 export function scopeWorkerHistory(data, workerId = '') {
   const workers = data?.workers || []
   const tasks = data?.tasks || []
@@ -28,7 +29,7 @@ export function summarizeWorkerHistory(scoped) {
 
 
 // Presentation-only filters for the existing manager-authorized operations result.
-// Reports use ACTUAL work_date; work with NO reports uses planned_date.
+// Reports use ACTUAL work_date; unreported work uses its plan day or window overlap.
 // Never relabel a task with reports hidden by a filter as "without report".
 // Date strings are ISO Gregorian YYYY-MM-DD, including when selected via Jalali UI.
 export function filterWorkerHistory(scoped, filters = {}) {
@@ -62,7 +63,7 @@ export function filterWorkerHistory(scoped, filters = {}) {
     if (!unitOk(task, task.worker_id)) return false
     if (taskWithVisibleRecord.has(task.id)) return true
     if (taskHasAnyReports.has(task.id) || (review && review !== 'without_report')) return false
-    return inDate(task.planned_date)
+    return taskScheduleIntersects(task,from,to)
   })
   return { workers, tasks: filteredTasks, time_entries: filteredRecords }
 }

@@ -1,4 +1,4 @@
-import test,{before,after} from 'node:test'
+import test,{before,after,mock} from 'node:test'
 import assert from 'node:assert/strict'
 import {JSDOM} from 'jsdom'
 import {act,createElement} from 'react'
@@ -48,6 +48,9 @@ const fake={
 }
 let server,dom,createRoot,Manager,Worker,scopeModule
 before(async()=>{
+ // These fixtures describe a claim made before the 2026-11-29 deadline.
+ // Freeze Date only; leave real timers active for React.lazy and Vite.
+ mock.timers.enable({apis:['Date'],now:Date.parse('2026-11-28T12:00:00Z')})
  dom=new JSDOM('<!doctype html><html><body></body></html>',{
   url:'https://fake.invalid',pretendToBeVisual:true})
  globalThis.window=dom.window
@@ -66,6 +69,7 @@ after(async()=>{
  dom?.window.close()
  for(const p of ['window','document','HTMLElement','IS_REACT_ACT_ENVIRONMENT'])
   delete globalThis[p]
+ mock.timers.reset()
 })
 async function mount(Component,props={}){
  const host=document.createElement('div')

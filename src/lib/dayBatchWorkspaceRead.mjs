@@ -1,9 +1,17 @@
 // Review-only adapter: work proof and active-term proof are distinct.
 import {validIsoDay} from './assignmentCapacity.mjs'
+import {taskSchedule} from './taskSchedule.mjs'
 const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x)&&x!=='00000000-0000-0000-0000-000000000000'
 export function validWorkspaceWorkRead(data){
  return obj(data)&&['workers','tasks','weekly_slots','exceptions','time_entries'].every(k=>Array.isArray(data[k]))
+}
+// The V4 reader must explicitly announce its new schedule contract. Keep
+// legacy day rows exact and refuse malformed window dates or revisions.
+export function validWindowWorkspaceWorkRead(data){
+ return validWorkspaceWorkRead(data)&&data.schedule_contract_version===1&&data.tasks.every(t=>
+  obj(t)&&['legacy_day','single_report_window'].includes(t.schedule_kind)&&Boolean(taskSchedule(t))&&
+  (t.schedule_kind==='legacy_day'||Number.isSafeInteger(t.window_revision)&&t.window_revision>0))
 }
 // Require matching explicit active term from the unfiltered dashboard.
 // Never infer an active term from a single selected/historical term.
