@@ -176,7 +176,31 @@ export const JOBS=[
       "mobile-settings-mock.png",
       "desktop-invalid-contract.png"
     ]
-  }
+  },
+{
+  "id": "worker-window-v4",
+  "title": "دانشجوکار ـ گزارش کار بازه‌ای V4 و وضعیت‌های مرتبط",
+  "file": "tests/browser/run-worker-window-visual.mjs",
+  "dir": "swtb-worker-window-visual",
+  "mode": "actual WorkerOperations with exact V4 projection validator, fake in-memory report receipt, no hosted Auth",
+  "marker": "PASS V4_WORKER_VISUAL_REPORT_AND_DRAIN_SYNTHETIC",
+  "expected": [
+    "desktop-window-inspector.png",
+    "desktop-window-final-report.png",
+    "desktop-window-extra-time.png",
+    "desktop-window-correction.png",
+    "desktop-window-correction-date.png",
+    "desktop-window-grace.png",
+    "desktop-window-expired.png",
+    "mobile-window-correction.png",
+    "mobile-window-final-report.png",
+    "mobile-window-report-receipt.png",
+    "mobile-window-pending.png",
+    "mobile-profile-change.png",
+    "mobile-profile-followup.png",
+    "mobile-window-draining.png"
+  ]
+}
 ];
 export const GAPS=[
   [
@@ -197,15 +221,15 @@ export const GAPS=[
   ],
   [
     "دانشجوکار",
-    "قرارداد V4 کار بازه‌ای، grace، گزارش نهایی و اصلاح؛ موفق/رد/در انتظار در رابط فعلی"
+    "تکمیل چرخه گزارش V4: اصلاح موفق، رد، تأیید مدیر و بازخوانی ساعت از backend در مرورگر؛ شواهد فعلی fixture فقط"
   ],
   [
     "دانشجوکار",
-    "ویرایش حضور هفتگی/استثنا، برنامه همکاران، درخواست اصلاح حساب، راهنما و چارچوب همکاری بازشده"
+    "ویرایش حضور هفتگی/استثنا، برنامه همکاران، ثبت واقعی درخواست اصلاح حساب، راهنما و چارچوب همکاری بازشده"
   ],
   [
     "دانشجوکار",
-    "ثبت موفق انتخاب فرصت و گزارش، توالی تأیید و ساعات بازخوانی‌شده در مرورگر واقعی"
+    "ثبت موفق انتخاب فرصت، توالی تأیید و ساعات بازخوانی‌شده در مرورگر واقعی"
   ],
   [
     "مشترک",
