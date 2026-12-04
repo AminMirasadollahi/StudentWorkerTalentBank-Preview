@@ -41,7 +41,8 @@ try{
  await route('tasks').click();await state('idle')
 
  const observed=[];
- await managerScenarios(page,async(id,fn)=>{await fn();observed.push(id);await page.screenshot({path:resolve(out,id+'.png')});},{tabCheck:false});
+ const evidence=async(name,target)=>{await target.waitFor({state:'visible'});await target.scrollIntoViewIfNeeded();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'overflow '+name);await page.screenshot({path:resolve(out,'state-'+name+'.png'),animations:'disabled'});};
+ await managerScenarios(page,async(id,fn)=>{await fn();observed.push(id);await page.screenshot({path:resolve(out,id+'.png')});},{tabCheck:false,evidence});
  assert.equal(observed.length,11);
  const c=await counts();assert.equal(c.reserves,0);assert.equal(c.commits,0);assert.equal(c.acks,0);assert.equal(c.legacyFallback,0);assert.equal(blocked,0);assert.deepEqual(errors,[]);
  assert.ok((await calls()).every(x=>x.action===null||x.action==='discover'));assert.ok((await calls()).some(x=>x.route==='ops_get_operations_v4'));assert.ok(!(await calls()).some(x=>x.route.startsWith('ops_window_')&&x.route!=='ops_window_release_status_v1'));
