@@ -547,7 +547,7 @@ try{
  await page.waitForFunction(()=>document.querySelector('#swtb22-task-assign-dialog input[maxlength="160"]')?.value==='')
  assert.equal(v2server.view().epoch,3)
  assert.equal(await page.evaluate(()=>globalThis.__qaWriteAttempts),0)
- process.stdout.write('PASS U01 V2 native browser reload: reserved cancellation, lost commit recovery, no duplicate writes\\n')
+ process.stdout.write('PASS U01 V2 native browser reload: reserved cancellation, lost commit recovery, no duplicate writes\n')
  assert.equal(blocked,0,'no external requests should occur')
  assert.deepEqual(errors,[],'no browser JavaScript errors')
  process.stdout.write('PASS SWTB22 synthetic Chrome: one grouped nav, full-width list, focused D1/D2 editors, no external calls/writes or viewport overflow\n')
