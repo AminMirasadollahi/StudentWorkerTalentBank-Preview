@@ -275,7 +275,8 @@ export const JOBS=[
     "desktop-presence-date-unavailable.png",
     "mobile-presence-week.png",
     "mobile-presence-week-editor.png",
-    "mobile-presence-date-dialog.png"
+    "mobile-presence-date-dialog.png",
+    "mobile-presence-date-dialog-bottom.png"
   ]
 },
 {

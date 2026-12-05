@@ -118,6 +118,12 @@ try{
  await monthRegion.locator('.ow-month-day.is-today').click();
  await presenceDateDialog.waitFor({state:'visible'});
  await snap('mobile-presence-date-dialog',presenceDateDialog.locator('form.ow-exception-inline'));
+ const mobilePresenceSave=presenceDateDialog.locator('form.ow-exception-inline button[type=submit]');
+ assert.equal(await mobilePresenceSave.isEnabled(),true);
+ await mobilePresenceSave.scrollIntoViewIfNeeded();
+ const mobilePresenceSaveBox=await mobilePresenceSave.boundingBox();
+ assert.ok(mobilePresenceSaveBox&&mobilePresenceSaveBox.y>=0&&mobilePresenceSaveBox.y+mobilePresenceSaveBox.height<=844,'MOBILE_PRESENCE_SAVE_ACTION_NOT_VISIBLE');
+ await snap('mobile-presence-date-dialog-bottom',mobilePresenceSave);
  await presenceDateDialog.getByRole('button',{name:'بستن',exact:true}).click();
  await presenceDateDialog.waitFor({state:'hidden'});
  assert.equal(await page.evaluate(()=>globalThis.__qaWriteAttempts),0,'PRESENCE_DRAFT_MUST_NOT_WRITE');
