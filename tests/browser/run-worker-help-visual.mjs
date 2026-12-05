@@ -32,9 +32,9 @@ try{
     const state=steps[i],s=guide.locator('.swtb-guide-popover[data-guide-ready="true"]');
     await page.waitForFunction(({title,progress})=>{const p=document.querySelector('dialog.swtb-guide-spotlight .swtb-guide-popover[data-guide-ready="true"]');return p?.querySelector('h2')?.textContent===title&&p.querySelector('.swtb-guide-progress')?.textContent.trim()===progress},{title:state.title,progress:'مرحله '+fmt.format(i+1)+' از '+fmt.format(steps.length)});
     await s.waitFor();
-    if(await s.locator('.swtb-guide-error').count())findings.push(prefix+'-'+scope+'-'+(i+1)+': GUIDE_ANCHOR_MISSING');
-    const box=await s.boundingBox();if(!box||box.x< -1||box.y< -1||box.x+box.width>viewport.width+1||box.y+box.height>viewport.height+1)findings.push(prefix+'-'+scope+'-'+(i+1)+': GUIDE_POPOVER_CLIPPED');
-    await snap('guide-'+scope+'-'+String(i+1).padStart(2,'0'));
+    assert.equal(await s.locator('.swtb-guide-error').count(),0,prefix+' '+scope+' anchor '+(i+1));
+    const box=await s.boundingBox();assert.ok(box&&box.x>=-1&&box.y>=-1&&box.x+box.width<=viewport.width+1&&box.y+box.height<=viewport.height+1,prefix+' '+scope+' popover bounds '+(i+1));
+    await snap('guide-'+scope.toLowerCase()+'-'+String(i+1).padStart(2,'0'));
     assert.equal(await s.getByRole('button',{name:'قبلی',exact:true}).isDisabled(),i===0);
     if(i===steps.length-1)await s.getByRole('button',{name:'شروع کار با سامانه',exact:true}).click();
     else await s.getByRole('button',{name:'بعدی',exact:true}).click();
@@ -55,9 +55,11 @@ try{
   assert.equal(await welcome.count(),0);
   // Manual guide must remain available after opt-out; use the real mobile menu.
   await openMenu();const globalHelp=page.locator('[data-swtb-guide="help-global"]');await globalHelp.click();
-  if(prefix==='mobile')await tour('all');
+  if(prefix==='mobile'){assert.equal(await menu.getAttribute('aria-expanded'),'false');await tour('all');await page.waitForFunction(()=>document.activeElement?.classList.contains('ow-b3-mobile-menu'));}
   else {await guide.locator('[data-guide-ready="true"]').waitFor();await guide.getByRole('button',{name:'بعدی',exact:true}).click();await guide.getByRole('button',{name:'قبلی',exact:true}).click();await guide.getByRole('button',{name:'خروج از راهنما'}).click();await guide.waitFor({state:'hidden'});}
   await closeMenu();
+  // Seed a single real-shape synthetic opportunity; no claim is submitted.
+  await page.evaluate(()=>{const day=globalThis.__qaWorkerData.server_today,plus=n=>{const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};globalThis.__qaPoolState[globalThis.__qaCurrentWorker]={general:[{id:'QA-V4-OFFER',title:'فرصت ساختگی بازه‌دار',description:'شرح نمونه برای بررسی رابط کاربری',unit:'library',date:plus(2),end_date:plus(4),claim_deadline:day,allocation_mode:'choice',remaining_minutes:120,min_share_minutes:30,max_share_minutes:60,share_step_minutes:30,available_dates:[plus(2),plus(3),plus(4)],claimable:true,my_task_id:null,priority:3}],desk:[]}});
   const nav=page.locator('.ow-b3-sidebar .ow-tabs');
   const names={tasks:'کارهای من',availability:'زمان حضور',history:'سوابق گزارش‌ها',profile:'حساب من'};
   for(const [scope,name] of Object.entries(names)){
@@ -69,11 +71,25 @@ try{
    for(let i=0;i<count;i++){
     const hint=hints.nth(i);await hint.locator('summary').click();
     assert.equal(await hint.getAttribute('open'),'');
-    await hint.locator('.ow-worker-info-content').scrollIntoViewIfNeeded();
+    const content=hint.locator('.ow-worker-info-content');
+    await content.waitFor({state:'visible'});
+    await page.waitForFunction(el=>{const b=el.getBoundingClientRect();return b.left>=-1&&b.top>=-1&&b.right<=document.documentElement.clientWidth+1&&b.bottom<=innerHeight+1},await content.elementHandle());
     await snap('hint-'+scope+'-'+String(i+1).padStart(2,'0'));
     await hint.locator('summary').press('Escape');assert.equal(await hint.getAttribute('open'),null);
    }
   }
+  // Contextual opportunity guide, inspector, share and date picker in current V4 shell.
+  await nav.getByRole('button',{name:'کارهای من',exact:true}).click();
+  await page.locator('[data-swtb-guide="nav-workPool"]').click();
+  const offer=page.locator('.ow-work-pool-item').filter({hasText:'فرصت ساختگی بازه‌دار'});await offer.waitFor();await snap('pool-list');
+  await page.locator('[data-swtb-guide="help-workPool"]').click();await tour('workPool');
+  await offer.getByRole('button',{name:'مشاهده جزئیات'}).click();const inspector=page.locator('#swtb19-worker-inspector');await inspector.waitFor();await snap('pool-inspector');
+  await inspector.locator('select').selectOption('60');await snap('pool-share');
+  await inspector.getByRole('button',{name:'انتخاب روز انجام سهم'}).click();await inspector.locator('.jd-popup').waitFor();await snap('pool-date');await page.keyboard.press('Escape');
+  await inspector.getByRole('button',{name:'بستن',exact:true}).click();await inspector.waitFor({state:'detached'});
+  await nav.getByRole('button',{name:'زمان حضور',exact:true}).click();const peers=page.getByLabel('نمایش برنامه همکاران');await peers.check();await page.locator('.ow-unified-peer-ruler').waitFor();await snap('peers-visible');
+  const peerHint=page.locator('.ow-worker-info-hint').filter({has:page.getByLabel('معنای زمان‌های همکاران')});await peerHint.locator('summary').click();
+  await page.waitForFunction(el=>{const b=el.getBoundingClientRect();return b.left>=-1&&b.top>=-1&&b.right<=document.documentElement.clientWidth+1&&b.bottom<=innerHeight+1},await peerHint.locator('.ow-worker-info-content').elementHandle());await snap('peers-hint');await peerHint.locator('summary').press('Escape');await peers.uncheck();
   await openMenu();const trigger=page.getByRole('button',{name:'مطالعه چارچوب همکاری دانشجوکاران'});await trigger.click();
   const charter=page.locator('dialog.swtb-policy-modal'),body=charter.locator('.swtb-policy-modal-body');await charter.waitFor();
   assert.equal(await charter.locator('[data-policy-section]').count(),7);

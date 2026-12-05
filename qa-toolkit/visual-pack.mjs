@@ -1,4 +1,5 @@
-export const RELEASE='Pages186';
+export const RELEASE='Pages186-M4-UI-candidate (not deployed)';
+export const VISUAL_SOURCE_TREE='6786211785e2562f77ed6d27d734fa77b8044f6e';
 export const JOBS=[
   {
     "id": "manager-current",
@@ -20,7 +21,25 @@ export const JOBS=[
       "state-calendar-inspector-open.png",
       "state-calendar-worker-selected.png",
       "calendar-week-month.png",
-      "manager-history.png"
+      "manager-history.png",
+      "shell-desktop-inbox.png",
+      "shell-desktop-approvals.png",
+      "shell-desktop-tasks.png",
+      "shell-desktop-pool.png",
+      "shell-desktop-availability.png",
+      "shell-desktop-candidates.png",
+      "shell-desktop-profiles.png",
+      "shell-desktop-terms.png",
+      "shell-desktop-history.png",
+      "shell-mobile-inbox.png",
+      "shell-mobile-approvals.png",
+      "shell-mobile-tasks.png",
+      "shell-mobile-pool.png",
+      "shell-mobile-availability.png",
+      "shell-mobile-candidates.png",
+      "shell-mobile-profiles.png",
+      "shell-mobile-terms.png",
+      "shell-mobile-history.png"
     ]
   },
   {
@@ -304,7 +323,23 @@ export const JOBS=[
     "mobile-charter-privacy.png",
     "mobile-charter-finance.png",
     "mobile-charter-quota.png",
-    "mobile-charter-footer.png"
+    "mobile-charter-footer.png",
+    "desktop-pool-list.png",
+    "desktop-guide-workpool-01.png",
+    "desktop-guide-workpool-02.png",
+    "desktop-pool-inspector.png",
+    "desktop-pool-share.png",
+    "desktop-pool-date.png",
+    "desktop-peers-visible.png",
+    "desktop-peers-hint.png",
+    "mobile-pool-list.png",
+    "mobile-guide-workpool-01.png",
+    "mobile-guide-workpool-02.png",
+    "mobile-pool-inspector.png",
+    "mobile-pool-share.png",
+    "mobile-pool-date.png",
+    "mobile-peers-visible.png",
+    "mobile-peers-hint.png"
   ]
 }
 ];

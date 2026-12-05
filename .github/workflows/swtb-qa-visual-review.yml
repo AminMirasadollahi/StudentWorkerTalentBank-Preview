@@ -1,7 +1,7 @@
 name: SWTB visual state coverage (synthetic only)
 on:
   push:
-    branches: [review/qa-pages186-visual-20261204]
+    branches: [review/m4-uiux-20261205]
 permissions:
   contents: read
 jobs:

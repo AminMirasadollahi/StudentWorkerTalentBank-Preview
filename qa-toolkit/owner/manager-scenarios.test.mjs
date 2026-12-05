@@ -44,6 +44,30 @@ try{
  const evidence=async(name,target)=>{await target.waitFor({state:'visible'});await target.scrollIntoViewIfNeeded();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'overflow '+name);await page.screenshot({path:resolve(out,'state-'+name+'.png'),animations:'disabled'});};
  await managerScenarios(page,async(id,fn)=>{await fn();observed.push(id);await page.screenshot({path:resolve(out,id+'.png')});},{tabCheck:false,evidence});
  assert.equal(observed.length,11);
+ // Current R5 OpsApp shell, both viewport classes; no submissions.
+ const shellStates=[
+  ['inbox',null,'.ow-manager-inbox-heading','inbox'],
+  ['inbox','تأیید ساعات','.ow-approval-filters','approvals'],
+  ['tasks',null,'.swtb22-task-directory','tasks'],
+  ['tasks','فرصت‌های قابل انتخاب','.swtb19-unified-work','pool'],
+  ['availability',null,'.ow-teamcal-week','availability'],
+  ['applicants',null,'.swtb22-candidate-directory','candidates'],
+  ['applicants','پرونده دانشجوکاران','.ow-profile-section','profiles'],
+  ['terms',null,'[aria-label="نیمسال‌ها و سهمیه‌های ساعات"]','terms'],
+  ['history',null,'.swtb22-history-focused','history'],
+ ];
+ for(const [vp,w,h] of [['desktop',1440,900],['mobile',390,844]]){
+  await page.setViewportSize({width:w,height:h});
+  for(const [parent,child,selector,name] of shellStates){
+   await route(parent).click();
+   if(child)await page.getByRole('group',{name:/^بخش‌های /}).getByRole('button',{name:child,exact:true}).click();
+   await page.locator(selector).first().waitFor({state:'visible',timeout:15000});
+   assert.equal(await route(parent).getAttribute('aria-current'),'page');
+   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.screenshot({path:resolve(out,'shell-'+vp+'-'+name+'.png'),animations:'disabled'});
+  }
+ }
+
  const c=await counts();assert.equal(c.reserves,0);assert.equal(c.commits,0);assert.equal(c.acks,0);assert.equal(c.legacyFallback,0);assert.equal(blocked,0);assert.deepEqual(errors,[]);
  assert.ok((await calls()).every(x=>x.action===null||x.action==='discover'));assert.ok((await calls()).some(x=>x.route==='ops_get_operations_v4'));assert.ok(!(await calls()).some(x=>x.route.startsWith('ops_window_')&&x.route!=='ops_window_release_status_v1'));
  console.log('SWTB_OWNER_FOCUSED_MANAGER_SYNTHETIC_PASS '+observed.join(','));

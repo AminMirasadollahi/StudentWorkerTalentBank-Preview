@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react'
 import {fileURLToPath} from 'node:url'
 
 const v2=[
+ 'export const getWorkerTeamCalendar=async({from,to})=>({ok:true,scope:"coworker_summary_only",start_date:from,end_date:to,workers:[{id:"QA-PEER",name:"همکار ساختگی",state:"active",unit:"library"}],weekly_slots:[{worker_id:"QA-PEER",weekday_iso:1,start_minute:480,end_minute:600,valid_from:"2020-01-01",valid_until:null}],exceptions:[],tasks:[]});',
  'export const getLibraryDeskShifts=async()=>({ok:true,shifts:globalThis.__qaDeskShifts||[]});',
  'export const assignLibraryDeskShift=async args=>{if(!globalThis.__qaPermitDesk)throw Error("QA_NO_BOOKING");(globalThis.__qaDeskCalls??=[]).push(args);return {ok:true};};',
  'export const cancelLibraryDeskShift=async args=>{if(!globalThis.__qaPermitDeskCancel)throw Error("QA_NO_CANCELLATION");globalThis.__qaDeskCancels.push(args);globalThis.__qaDeskShifts=globalThis.__qaDeskShifts.map(s=>s.id===args.shiftId?{...s,state:"cancelled"}:s);return {ok:true,state:"cancelled"};};',
