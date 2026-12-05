@@ -7,7 +7,7 @@ export const JOBS=[
     "file": "qa-toolkit/owner/manager-scenarios.test.mjs",
     "dir": "swtb-owner-focused-synthetic",
     "mode": "production-shaped synthetic OpsApp; fake transport; no native tab switch",
-    "marker": "SWTB_OWNER_FOCUSED_MANAGER_SYNTHETIC_PASS",
+    "marker": "SWTB_OWNER_FOCUSED_MANAGER_AND_AUTH_SYNTHETIC_PASS",
     "expected": [
       "state-creation-chooser.png",
       "state-batch-draft-open.png",
