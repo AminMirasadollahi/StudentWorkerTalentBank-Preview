@@ -2,7 +2,7 @@
 import {JOBS} from './visual-pack.mjs';
 const row=(id,role,surface,scope,job=null,pattern=null,gap='')=>({id,role,surface,scope,job,pattern,gap});
 export const SURFACES=[
- row('public-registration','عمومی','ثبت‌نام، مراحل فرم، خطا و موفقیت','NOT_TESTED'),
+ row('public-registration','عمومی','ثبت‌نام، مراحل فرم، خطا و موفقیت','NOT_TESTED',null,null,'فعلاً خارج از دامنه فعال QA؛ فقط برای ردیابی با وضعیت NOT_TESTED حفظ شده است. مستندات و شواهد قبلی حذف نمی‌شوند.'),
  row('auth','مشترک','ورود با رمز و درخواست بازیابی','PARTIAL','manager-current','auth-(admin|worker)-(login|recovery)-(desktop|mobile)','ورود واقعی، ارسال ایمیل بازیابی و کنترل مجوز نقش'),
  row('manager-shell','مدیر','ناوبری و صفحات مدیریت در دسکتاپ و موبایل','PARTIAL','manager-current','(state-creation-chooser|shell-)','زیرصفحه‌ها و چرخه‌های واقعی'),
  row('manager-inbox','مدیر','کارتابل، انتخاب درخواست و تأیید ساعت','PARTIAL','manager-broader','1[678]-manager-','V4 و تمام تصمیم‌ها'),
