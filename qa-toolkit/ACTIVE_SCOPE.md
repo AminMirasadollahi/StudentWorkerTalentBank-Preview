@@ -1,7 +1,7 @@
 # SWTB active QA scope — integrated manager and student-worker panels
 
 **Effective date:** 2026-12-05  
-**Status:** Active review direction for the Pages186 QA workstream.
+**Status:** CLOSED for this iteration — Pages186 M4 synthetic assessment completed on 2026-12-05. This is not a Production or release acceptance.
 
 ## Goal
 
@@ -43,7 +43,7 @@ These are examples of connected application behavior, not a requirement to creat
 - Keep one QA Toolkit, one combined run for the selected assessment profile, and one consolidated report.
 - Reuse existing reviewed tests and fixtures. Do not create a second test framework, separate role-specific toolkits, or unnecessary infrastructure.
 - Individual runner jobs may remain internally separated by screen/component for reliability. That is an implementation detail; it must not turn into separate role-by-role assessment or acceptance.
-- Add a focused synthetic browser scenario for a cross-panel lifecycle where current evidence does not already prove the complete handoff. Keep it isolated and deterministic; do not use real accounts or Production writes.
+- Do not create another framework or expand this iteration to close every inventory gap. The complete cross-panel browser lifecycle remains an explicit limitation in the final report; it can be addressed later as one separately scoped, authorized acceptance check if required.
 - Record findings by user-visible workflow and affected panel(s), with evidence, impact, and retest result. Prioritize by user impact, frequency, and functional risk — not by which panel is being tested first.
 - A PASS from a component fixture or screenshot does not establish that the connected workflow passed.
 
@@ -58,6 +58,10 @@ All synthetic results must remain clearly distinguished from hosted/Staging/Prod
 The public registration form is outside the active QA scope for now. Do not add new registration-form jobs or spend this review cycle expanding its coverage.
 
 Keep all existing registration documentation, prior test records, and evidence intact for possible later use. The public-registration row in visual-surfaces.mjs remains as a NOT_TESTED inventory/traceability entry only; it is not an active task and does not represent a missing job that must be added now.
+
+## Closeout decision
+
+The Pages186 M4 synthetic assessment is closed at its agreed lightweight scope. The dedicated visual suite passed all 10 jobs and captured all 315 expected images. Existing manager and student-worker component/integration fixtures were reused; no new application code, runtime dependency, or deployment was introduced. The 38-surface inventory and nine remaining gap statements are retained as transparent limitations, not an open-ended backlog. The cross-panel manager → student-worker → manager lifecycle is still PARTIAL and must not be described as proven by this synthetic run. Human visual acceptance and live/Staging/Production acceptance were not performed. See [FINAL_ASSESSMENT.md](FINAL_ASSESSMENT.md).
 
 ## Boundaries
 
