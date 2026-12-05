@@ -1,10 +1,10 @@
 // Version-specific registry; no production or hosted runner dispatch.
 export const PACK = Object.freeze({
- version:'1.0.1', contractVersion:1,
- sourceTree:'7751966fd95684dfef56e52aad152d858194935c',
- applicationRelease:'Pages185',
+ version:'1.0.2', contractVersion:1,
+ sourceTree:'feb97c71c92d82a3a8b4216ee3edac97bfd18f08',
+ applicationRelease:'Pages186',
  runtimeInputs:{'index.html':'1aa11a1c46ebaea4748daf91ff3a4e39fd07637f','package.json':'af72ba27c31ed7d3c8d01f4036937331af6f0c3c','package-lock.json':'ea49758d2445dcc6925dbf4febc5bc0844c50b95','vite.config.js':'2553885f37533661066f19abfceb0fa5e81ab132','.env.production':'15eace438f52abaa4e75ae200f6ca8d0d933a3bc'},
- nodeFileCount:110,
+ nodeFileCount:115,
  capabilities:{
  'manager.work':['manager','resume','receipt','typed'],
  'manager.presence':['manager','resume'],

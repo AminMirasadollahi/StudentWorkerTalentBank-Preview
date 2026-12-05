@@ -19,7 +19,7 @@ const {chromium}=req('playwright');
 const root=join(process.env.LOCALAPPDATA||process.env.TEMP,'SWTB-QA','run-'+randomUUID());
 const images=join(root,'PRIVATE_IMAGES_DO_NOT_SHARE_UNREDACTED'),share=join(root,'SHARE');
 await mkdir(images,{recursive:true});await mkdir(share,{recursive:true});
-const report={schemaVersion:2,contractVersion:C.version,release:C.release,commit:C.sourceCommit,sourceTree:C.sourceTree,catalogReceipt:C.catalogReceipt,environment:'production-owner-'+mode,mode,roleSelection:roles,observations:[],authResponses:{},network:{},blocked:{},pageErrors:0,limitations:['Login/refresh may update Auth metadata; operational discover may initialize internal cursor and take locks; no business writes admitted','Raw images local only; inspect and redact before sharing','Measured timings include interception overhead; no production load test','No claim of whole product acceptance']};
+const report={schemaVersion:2,contractVersion:C.version,release:C.release,commit:C.sourceCommit,sourceTree:C.sourceTree,catalogReceipt:C.catalogReceipt,backendIdentity:C.backendIdentity,backendContract:C.backendContract,gateRevision:C.gateRevision,environment:'production-owner-'+mode,mode,roleSelection:roles,observations:[],authResponses:{},network:{},blocked:{},pageErrors:0,limitations:['Login/refresh may update Auth metadata; operational discover may initialize internal cursor and take locks; no business writes admitted','Raw images local only; inspect and redact before sharing','Measured timings include interception overhead; no production load test','No claim of whole product acceptance']};
 let browser;
 async function capture(page,role,id,start){
  const dims=await page.evaluate(()=>({width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth}));
@@ -45,9 +45,11 @@ async function guardedRole(role){
   async function step(id,fn){try{if(guard.halted())throw Error('RECOVERY_HELD');const start=performance.now();await fn();await settle();await capture(page,role,id,start);}catch{report.observations.push({role,id,status:'INCONCLUSIVE',reason:'EXPECTED_VIEW_NOT_OBSERVED'});}}
   if(role==='manager'){
    await page.locator('#swtb22-manager-route-list').waitFor({timeout:12000});
-   // SWTB100 already accepted six route captures; avoid repeating them.
+   // Focused prior scenarios plus new direct window form and manager history. No business submission.
    await managerScenarios(page,step);
   }else{
+   const skip=page.getByRole('button',{name:'فعلاً نه',exact:true});
+   if(await skip.isVisible())await skip.click();
    const nav=page.locator('.ow-b3-sidebar .ow-tabs');
    for(const width of [1440,390]){
     await page.setViewportSize({width,height:width===390?844:900});

@@ -12,6 +12,7 @@ import '../../src/operations-workspace.css'
 const assert={ok:x=>{if(!x)throw Error('FAKE_ASSERT')},equal:(a,b)=>{if(a!==b)throw Error('FAKE_EQUAL')}}
 const id=n=>'20000000-0000-4000-8000-'+String(n).padStart(12,'0')
 const actor=id(1),worker=id(2),term=id(3)
+const windowRelease=import.meta.env.VITE_SWTB_REV05_WINDOW_RELEASE==='true'
 const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{calendar:'gregory',timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]))
 const today=[parts.year,parts.month,parts.day].join('-'),date=new Date(Date.now()+7*86400000).toISOString().slice(0,10)
 const context={today,defaultDate:date,term:{id:term,state:'active',start_date:today,end_date:new Date(Date.now()+90*86400000).toISOString().slice(0,10)},workers:[{id:worker,name:'دانشجوکار الف',state:'active'},{id:id(5),name:'دانشجوکار ب',state:'active'},{id:id(6),name:'',state:'active'},{id:id(7),name:'   ',state:'active'}],data:{tasks:[],weekly_slots:[],exceptions:[]}}
@@ -26,9 +27,9 @@ function fixture(initial=null){
  const transport=async(url,init)=>{
   assert.ok(url.startsWith('https://pmwxryavkrjcdobwkryw.supabase.co/rest/v1/rpc/'))
   const rpc=url.split('/').pop(),a=JSON.parse(init.body);calls.push([rpc,a])
-  if(rpc==='ops_assignment_typed_release_status_v2'){if(adminWait){const pending=adminWait;adminWait=null;await pending}return {ok:true,json:async()=>({ok:releaseReady,contract:'swtb-typed-day-v2',project_ref:'pmwxryavkrjcdobwkryw',release_id:releaseReady?'a'.repeat(40):null,actor_id:currentActor,state:releaseReady?(releaseDrain?'recover_only':'ready'):'held',revision:releaseRevision})}}
+  if(rpc===(windowRelease?'ops_window_release_status_v1':'ops_assignment_typed_release_status_v2')){if(adminWait){const pending=adminWait;adminWait=null;await pending}return {ok:true,json:async()=>({ok:releaseReady,contract:windowRelease?'swtb-window-v1':'swtb-typed-day-v2',project_ref:'pmwxryavkrjcdobwkryw',release_id:releaseReady?'a'.repeat(40):null,actor_id:currentActor,state:releaseReady?(releaseDrain?'recover_only':'ready'):'held',revision:releaseRevision})}}
   // Actual staged read adapter, still backed solely by this fake server.
-  if(rpc==='ops_get_operations_v3'){reads++;return {ok:true,json:async()=>structuredClone(globalThis.__qaAdminWork)}}
+  if(rpc===(windowRelease?'ops_get_operations_v4':'ops_get_operations_v3')){reads++;return {ok:true,json:async()=>structuredClone(windowRelease?{...globalThis.__qaAdminWork,schedule_contract_version:1,tasks:globalThis.__qaAdminWork.tasks.map(t=>({...t,schedule_kind:'legacy_day'}))}:globalThis.__qaAdminWork)}}
   if(rpc==='ops_list_candidates')return {ok:true,json:async()=>globalThis.__qaOpsAppApi.candidates()}
   if(rpc==='ops_get_operations_term_dashboard'){assert.equal(a.p_term_id,null);assert.equal(a.p_unit_code,null);assert.equal(a.p_worker_id,null);return {ok:true,json:async()=>workspaceFixture.readTerm()}}
   if(rpc==='ops_get_library_desk_shifts'){assert.equal(a.p_from,a.p_to);return {ok:true,json:async()=>f.config.readDeskShifts(a.p_from)}}
@@ -59,11 +60,17 @@ function fixture(initial=null){
 }
 
 const f=fixture()
+const qaParams=new URLSearchParams(window.location.search)
+const qaMode=qaParams.get('qaMode')==='worker'?'worker':'admin'
+if(qaParams.get('qaSignedOut')==='1')f.auth('SIGNED_OUT')
 globalThis.__qaWriteAttempts=0
 // Only counters / synthetic fault controls are exposed; no real identity or records.
 globalThis.__qaDayBatch={counts:()=>({reserves:f.calls.filter(x=>x[1].p_action==='reserve').length,commits:f.calls.filter(x=>x[1].p_action==='commit').length,acks:f.calls.filter(x=>x[1].p_action==='acknowledge').length,reads:f.reads(),admin:f.calls.filter(x=>x[0]==='ops_is_admin').length,legacyFallback:globalThis.__qaWriteAttempts,deskReserves:f.calls.filter(x=>x[0]==='ops_desk_cancel_write_v1'&&x[1].p_action==='reserve').length,deskCommits:f.calls.filter(x=>x[0]==='ops_desk_cancel_write_v1'&&x[1].p_action==='commit').length,deskAcks:f.calls.filter(x=>x[0]==='ops_desk_cancel_control_v1'&&x[1].p_action==='acknowledge').length,deskReads,shiftCancelled}),deskReadMode:v=>{deskReadMode=v},lose:f.lose,refresh:()=>f.auth('TOKEN_REFRESHED'),logout:()=>f.auth('SIGNED_OUT'),holdAdmin:f.holdAdmin}
 
-globalThis.__qaAdminWork={...context.data,tasks:[task],workers:context.workers,time_entries:[],profile_requests:[],approved_minutes_total:0}
+const m4ReviewFixture=import.meta.env.VITE_SWTB_M4_REVIEW_FIXTURE==='true'
+const reviewTask={id:id(803),worker_id:worker,unit:'library',planned_date:today,estimate_minutes:60,original_estimate_minutes:60,state:'submitted',title:'گزارش ساعت مصنوعی',instructions:'شرح مصنوعی برای آزمون'}
+const reviewEntry={id:id(804),task_id:reviewTask.id,worker_id:worker,work_date:today,reported_minutes:90,review_state:'submitted',submitted_at:today+'T08:00:00Z',extra_time_reason_text:'علت کاملاً مصنوعی برای آزمون',worker_note:'توضیح مصنوعی دانشجو'}
+globalThis.__qaAdminWork={...context.data,tasks:[task,...(m4ReviewFixture?[reviewTask]:[])],workers:context.workers,time_entries:m4ReviewFixture?[reviewEntry]:[],profile_requests:[],approved_minutes_total:0}
 // The legacy WorkPool read fixture also needs a concrete term, independent of the typed proof provider.
 globalThis.__qaTerm=structuredClone(context.term)
 globalThis.__qaGeneralOffers=[];globalThis.__qaDeskOffers=[]
@@ -109,4 +116,4 @@ globalThis.__qaResumeTrace={
  now:()=>performance.now()-origin,
  entries:()=>trace.map(x=>({...x})).sort((a,b)=>a.seq-b.seq)
 }
-createRoot(document.getElementById('root')).render(<OpsApp/>)
+createRoot(document.getElementById('root')).render(<OpsApp mode={qaMode}/>)

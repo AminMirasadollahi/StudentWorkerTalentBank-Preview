@@ -1,17 +1,41 @@
-# SWTB QA Toolkit — Rev01 / Q0–Q1 synthetic integration
-Purpose: one launcher, reuse accepted runner code, not a second product. No new runtime dependency, no UI changes, no deployment. Keep Rev04, R4 legitimate pilot and pending Pages185 real acceptance separate.
+# SWTB QA Toolkit — bounded Pages186 assessment
 
-## Boundaries
-- Stable core: fixed registry, sequential subprocess lifecycle, timeout, result schema, evidence inventory; no arbitrary shell commands, no automatic baseline approval.
-- Version-specific pack: capability IDs, source-tree pin, runner paths/markers, profiles, output directories. Update only relevant contract on product change; pin the exact candidate tree after review. Exact Git commit and source tree recorded. Unknown source tree/profile/environment -> HOLD, not PASS. Current pack is for Pages185 source only (source identity, not evidence of live CDN).
-- Reuse existing test runners; do not migrate or duplicate all tests. Five QA dimensions are tags, not five separate execution engines. Full is a composition of existing jobs. No automatic impact selection yet: choose focused profile and add full required gates for cross-cutting/high-risk changes; unknown dependencies -> broad regression. Full is synthetic scoped coverage, not full product acceptance.
-- Production/Staging execution NOT implemented or admitted by this core. No real account/key/session, no live data. Existing hosted SWTB30/41 require separate exact staging preparation/authority; their temporary gates were retired, never replay as-is. Native Windows production capture still pending separate adapter with exact live asset pin, reviewed read-only RPC/action allowlist, isolated manual login, route interception, service worker/WebSocket denial, redaction and output controls. No automated production writes. Existing production gates remain authoritative.
-- CI synthetic only; existing runners have browser route isolation/fake fixtures, not an OS sandbox. Do not feed live credentials to these runners. Use clean checkout, pinned dependencies, Chrome, separate Playwright 1.56.1. Output artifact only known synthetic paths. Native OS focus and live latency remain NOT TESTED unless separately observed.
-- No real personal evidence in repository/public Actions. Do not update visual baseline automatically; screenshot existence is not aesthetic approval.
-## Usage (clean checkout, Node 22, Chrome)
-`npm ci --no-audit --no-fund`; install Playwright 1.56.1 without changing package/lock (as in workflow). Set SWTB23_BROWSER_TOOL_DIR to directory containing its package.json (CI uses repository node_modules/../ root). `node --test qa-toolkit/core.test.mjs`; `node qa-toolkit/run.mjs --profile=visual`. Profiles quick, visual, interaction, performance, functional, security, full. Environment fixed synthetic. Full runs all existing Node tests in separate processes and all registry browser jobs, not twice. Toolkit report at test-results/qa-toolkit/receipt.json, existing runner artifacts remain in their directories. FAIL/BLOCKED makes process nonzero. SKIPPED not counted as passed. No fixed percentage of overall product completion.
-## Maintenance
-When app changes: compare capability map in pack.mjs and existing contracts, update impacted runner/adapter, pin new source only after review, run relevant plus broad gates as risk requires. Keep core API stable; version pack independently. Do not add infrastructure unless a real repeated use case warrants it. Q0–Q1 initial scope; next owner-lane adapter and controlled local evidence packaging; no need for GUI/database/plugin framework or automatic pixel-diff engine now.
+Purpose: assess the released Student Worker Talent Bank as one connected application. This is a support tool, not a separate product.
 
-### Integration correction 1.0.1
-First integration 46270774697: 87 job/file passes, 31 failures (30 mounted Node modules and manager browser); seven of eight browser runners passed. The globally inherited strict V3 flag conflicted with existing review fixtures. Per-runner environment contract now keeps the strict flag only on the worker mobile job (other runners set their own reviewed flags). No product/test assertion changes. Additional runtime input pins, local env override rejection and full-suite file count guard. Re-run exact candidate before acceptance.
+## Current target
+
+- Published release: Pages186
+- Published commit: `fc0cb05dcd640dd0f6ad4ed3bde88fa94b4f2bdf`
+- Exact `src` tree: `feb97c71c92d82a3a8b4216ee3edac97bfd18f08`
+- This QA branch starts from published `main` and contains no product-source edits.
+- Earlier M4 captures made against candidate tree `6786211785e2562f77ed6d27d734fa77b8044f6e` are candidate evidence, not proof of the deployed UI. This branch reruns the same bounded suite against the published source.
+
+## Two complementary evidence paths
+
+1. **Synthetic visual and interaction suite** — 10 existing runner groups, 315 expected captures, desktop/mobile RTL, representative forms, navigation, reports, presence, work-pool and guidance states. It uses fixtures and fake/in-memory transports; it does not access hosted accounts or write business data. The workflow produces `receipt.json` and an offline `index.html` gallery.
+2. **Owner-local Pages186 capture V1.0.5** — Windows + Chrome, manual sign-in with the owner's authorized account, exact reviewed route and request guard, private local screenshots and a shareable non-sensitive receipt. The previous owner run recorded 23 PASS and one INCONCLUSIVE (batch tab-return); overall `REVIEW_REQUIRED`, not a product FAIL. The owner package's narrowly approved manager discovery can initialize an internal cursor and take locks; no assignment, report, approval, cancellation or other business write is admitted. See [owner instructions](owner/README.md).
+
+The hosted M3 Staging lifecycle receipt is separate accepted evidence. It must not be confused with this synthetic suite or the genuine Production R4 pilot.
+
+## Run and outputs
+
+The visual workflow runs on this review branch with Node 22, the repository lockfile, Playwright 1.56.1 and Chrome. It verifies the exact published source and runtime pins before starting any runner. A missing capture, failed assertion or mismatched source is not PASS.
+
+For a clean local checkout, install dependencies with `npm ci --no-audit --no-fund`, install the pinned Playwright version without changing the app lockfile, set `SWTB23_BROWSER_TOOL_DIR` to the directory containing its `package.json`, then run:
+
+```sh
+node --test qa-toolkit/visual-report.test.mjs
+node qa-toolkit/visual-review.mjs
+```
+
+Outputs: `test-results/qa-visual-review/receipt.json` and `index.html` with the expected PNG files under `images/`. Keep owner screenshots private; do not upload raw images containing personal information.
+
+## Fixed scope and stop rule
+
+- Assess the manager panel, student-worker panel and representative handoffs together; internal runner separation is an implementation detail.
+- Reuse the existing 10 runners and the declared 38-row traceability matrix. The matrix is not a completion percentage or a backlog to close row by row.
+- No public-registration expansion, formal charter-consent testing, production business writes, blind click crawler, exhaustive state Cartesian product, full WCAG certification, pixel-diff engine, load testing or new framework.
+- Do not add surfaces or runners for completeness. Add one only when a frequent, real user workflow is materially untested or a confirmed defect requires it.
+- Close this QA iteration after the single published-source run is adjudicated, existing owner evidence is retained, and findings are classified for practical impact. If a real defect is found, fix only that defect and rerun its affected job plus the necessary regression gate.
+
+No merge, deployment, backend change, Auth change or Production release is authorized by this toolkit.

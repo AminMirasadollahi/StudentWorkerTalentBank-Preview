@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {resolve} from 'node:path'
+import {mkdir} from 'node:fs/promises'
 import {createServer} from 'vite'
 const tool=process.env.SWTB23_BROWSER_TOOL_DIR
 if(!tool)throw Error('BROWSER_TOOL_DIR_REQUIRED')
@@ -10,6 +11,8 @@ Object.assign(process.env,{VITE_SWTB21_WORK_POOL_UI:'true',VITE_SWTB19_UNIFIED_W
 const id='SWTB_CHROMIUM_SYNTHETIC_WORKER'
 let server,browser,context,page
 const errors=[],external=[]
+const out=resolve('test-results/swtb24-worker-state-visual');await mkdir(out,{recursive:true});
+const snap=async(name,target)=>{if(target){await target.waitFor({state:'visible'});await target.scrollIntoViewIfNeeded()}assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'capture overflow '+name);await page.screenshot({path:resolve(out,name+'.png'),animations:'disabled'});};
 try{
  server=await createServer({configFile:resolve('tests/browser/vite.smoke.config.mjs')})
  await server.listen()
@@ -50,11 +53,13 @@ try{
  assert.equal(await dialog.locator('input[type=number]').inputValue(),'30')
  assert.equal(await dialog.locator('select').count(),0,'lower pool credit does not require extra reason')
  assert.equal(await dialog.locator('button[type=submit]').isEnabled(),true)
+ await snap('desktop-correction-dialog',dialog)
  await dialog.getByRole('button',{name:'تاریخ انجام کار',exact:true}).click()
  const calendar=dialog.locator('.jd-popup')
  await calendar.waitFor({state:'visible'})
  assert.ok(await calendar.locator('.jd-today').isDisabled(),'server max date excludes today')
  assert.ok(await calendar.locator('.jd-selected').isEnabled(),'actual prior date preserved')
+ await snap('desktop-correction-date-picker',calendar)
  await page.keyboard.press('Escape')
  assert.equal(await calendar.count(),0)
  assert.ok(await dialog.isVisible())
@@ -62,6 +67,7 @@ try{
  const blocked=list.locator('.ow-item').filter({hasText:'وظیفه وابسته ساختگی'})
  assert.match(await blocked.innerText(),/در انتظار تکمیل ۱ پیش‌نیاز/)
  assert.equal(await blocked.locator('.ow-worker-report-trigger').isDisabled(),true)
+ await snap('desktop-prerequisite-blocked',blocked)
  await page.locator('.ow-worker-focus-switch button').filter({hasText:'پایان‌یافته'}).click()
  const cancelled=list.locator('.ow-item').filter({hasText:'کار لغوشده ساختگی'})
  await cancelled.waitFor()
@@ -69,6 +75,7 @@ try{
  assert.equal(await cancelled.locator('.ow-worker-report-trigger').count(),0)
  await cancelled.locator('.ow-b3-inspect-trigger').click()
  assert.match(await page.locator('#ow-task-inspector').innerText(),/دلیل لغو ساختگی/)
+ await snap('desktop-cancelled-inspector',page.locator('#ow-task-inspector'))
  console.log('PASS R3_NATIVE_CORRECTION_DATE_AND_CANCELLED')
  // One focused narrow-view touch/keyboard delta, no write.
  await page.setViewportSize({width:390,height:844})
@@ -81,8 +88,10 @@ try{
  const bounds=await dialog.boundingBox()
  assert.ok(bounds&&bounds.x>=-1&&bounds.y>=-1&&bounds.x+bounds.width<=391&&bounds.y+bounds.height<=845,'report dialog remains inside narrow viewport')
  assert.equal(await dialog.locator('textarea').first().inputValue(),'متن قبلی ساختگی')
+ await snap('mobile-correction-dialog',dialog)
  await dialog.locator('button[type=submit]').scrollIntoViewIfNeeded()
  assert.ok(await dialog.locator('button[type=submit]').isEnabled())
+ await snap('mobile-correction-submit-visible',dialog.locator('button[type=submit]'))
  await dialog.getByRole('button',{name:'بستن پنجره ثبت کار'}).focus()
  for(let i=0;i<12;i++){
   await page.keyboard.press('Tab')
@@ -102,11 +111,12 @@ try{
  assert.equal(await history.locator('.ow-history-filter button').count(),5)
  await history.locator('.ow-history-advanced summary').click()
  const unit=history.locator('select[aria-label="فیلتر واحد گزارش‌های من"]')
- await unit.selectOption('library');await unit.selectOption('')
+ await unit.selectOption('library');await snap('desktop-history-filter',unit);await unit.selectOption('')
  assert.equal(await history.locator('.ow-history-advanced').evaluate(el=>el.open),true)
  await history.locator('.ow-history-analysis > summary').click()
  assert.ok(await history.locator('.ow-worker-performance').isVisible())
  assert.match(await history.locator('.ow-unit-hours__total').innerText(),/۰ دقیقه/)
+ await snap('desktop-history-analysis',history.locator('.ow-unit-hours__total'))
  await sidebar.getByRole('button',{name:'حساب من',exact:true}).click()
  const account=page.locator('.ow-self-profile')
  await account.getByText('synthetic@example.invalid',{exact:true}).waitFor()
@@ -115,6 +125,7 @@ try{
  const presence=page.locator('.ow-worker-availability-panel')
  await presence.locator('.ow-month-day.is-today').waitFor()
  assert.equal(await presence.locator('.ow-worker-unified-toggle input').isChecked(),false)
+ await snap('desktop-presence-today',presence.locator('.ow-month-day.is-today'))
 
  // Dedicated mobile UX gate. Keep real WorkerOperations and synthetic-only APIs.
  const viewportCheck=async(width,label)=>{
@@ -144,6 +155,7 @@ try{
   await menu.tap()
   assert.equal(await menu.getAttribute('aria-expanded'),'true')
   await sidebar.getByRole('button',{name:'تنظیمات حساب',exact:true}).waitFor({state:'visible'})
+  if(width===390)await snap('mobile-more-menu')
   await menu.tap()
   assert.equal(await menu.getAttribute('aria-expanded'),'false')
   assert.equal(await sidebar.getByRole('button',{name:'تنظیمات حساب',exact:true}).isVisible(),false)
@@ -157,11 +169,13 @@ try{
   const share=poolInspector.locator('select')
   assert.equal(await share.count(),1)
   await share.selectOption('60')
+  if(width===390)await snap('mobile-opportunity-share',share)
   await poolInspector.getByRole('button',{name:'انتخاب روز انجام سهم'}).tap()
   const popup=poolInspector.locator('.jd-popup')
   await popup.waitFor({state:'visible'})
   const dateBox=await popup.boundingBox()
   assert.ok(dateBox&&dateBox.x>=-1&&dateBox.x+dateBox.width<=width+1,'opportunity date picker horizontal bounds '+width)
+  await snap('mobile-'+width+'-opportunity-date-picker',popup)
   await page.keyboard.press('Escape')
   await poolInspector.getByRole('button',{name:'انتخاب این کار',exact:true}).scrollIntoViewIfNeeded()
   assert.ok(await poolInspector.getByRole('button',{name:'انتخاب این کار',exact:true}).isEnabled())
@@ -183,6 +197,7 @@ try{
  await sidebar.getByRole('button',{name:'تنظیمات حساب',exact:true}).tap()
  await page.locator('#ops-worker-account-settings').waitFor()
  await viewportCheck(360,'settings')
+ await snap('mobile-settings-mock',page.locator('#ops-worker-account-settings'))
  assert.equal(await sidebar.locator('.ow-b3-mobile-menu').getAttribute('aria-expanded'),'false')
  await sidebar.locator('.ow-tabs').getByRole('button',{name:'کارهای من',exact:true}).tap()
  await list.waitFor()
@@ -208,6 +223,7 @@ try{
   await sidebar.getByRole('button',{name:'کارهای من',exact:true}).click()
   await page.evaluate(()=>{delete globalThis.__qaWorkerData.tasks[0].prerequisites;globalThis.__qaRefresh()})
   await page.getByText('دریافت اطلاعات معتبر کارها کامل نشد.',{exact:false}).waitFor()
+  await snap('desktop-invalid-contract',page.getByText('دریافت اطلاعات معتبر کارها کامل نشد.',{exact:false}))
   assert.equal(await list.locator('.ow-item').count(),0)
   assert.equal(await page.evaluate(()=>globalThis.__qaV2Reads||0),0)
   console.log('PASS R3_STRICT_V3_NO_DOWNGRADE')

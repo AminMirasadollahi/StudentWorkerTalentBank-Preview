@@ -36,6 +36,7 @@ export function classify(c,{url,method,body,headers={}}){
   if(!exact(body,['p_action','p_epoch','p_request_id'])||body.p_action!=='discover'||body.p_epoch!==null||body.p_request_id!==null)return denied('RECOVERY_NOT_DISCOVER');
   return allowed('discover',name);
  }
+ if((name==='ops_get_operations_v4'||name==='ops_window_release_status_v1')&&c.role!=='manager'||name==='ops_get_my_work_v4'&&c.role!=='worker')return denied('ROLE_RPC_HELD');
  if(!c.approved.includes(name)||!Object.hasOwn(c.candidates,name))return denied('RPC_NOT_APPROVED');
  if(['content-profile','accept-profile'].some(k=>headers[k]!==undefined&&headers[k]!=='public'))return denied('SCHEMA_NOT_PUBLIC');
  if(!exact(body,c.candidates[name])||!Object.values(body).every(primitive))return denied('RPC_ARGUMENTS');
@@ -46,3 +47,11 @@ export function validEntry(c,html){
   [...html.matchAll(/assets\/(index-[^"'\s]+\.(?:js|css))/g)].every(m=>[c.entry,c.style].includes(m[1]));
 }
 export function allowedResponse(status){return Number.isInteger(status)&&status>=200&&status<300||Number.isInteger(status)&&status>=400&&status<600;}
+
+// Verify the current live contract before accepting status/read responses. Never retain actor or record contents.
+export function validWindowResponse(c,name,v){
+ if(name==='ops_window_release_status_v1')return object(v)&&v.ok===true&&v.contract===c.backendContract&&v.project_ref===c.projectRef&&v.release_id===c.backendIdentity&&v.state==='ready'&&v.revision===c.gateRevision;
+ if(name==='ops_get_operations_v4')return object(v)&&v.schedule_contract_version===1;
+ if(name==='ops_get_my_work_v4')return object(v)&&v.schedule_contract_version===1&&v.report_contract_version===2&&v.window_release_state==='typed_ready';
+ return true;
+}
