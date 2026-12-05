@@ -46,15 +46,15 @@ try{
  assert.equal(observed.length,11);
  // Current R5 OpsApp shell, both viewport classes; no submissions.
  const shellStates=[
-  ['inbox',null,'.ow-manager-inbox-heading','inbox'],
+  ['inbox','کارتابل و رسیدگی','.ow-manager-inbox-heading','inbox'],
   ['inbox','تأیید ساعات','.ow-approval-filters','approvals'],
-  ['tasks',null,'.swtb22-task-directory','tasks'],
+  ['tasks','وظایف واگذارشده','.swtb22-task-directory','tasks'],
   ['tasks','فرصت‌های قابل انتخاب','.swtb19-unified-work','pool'],
   ['availability',null,'.ow-teamcal-week','availability'],
-  ['applicants',null,'.swtb22-candidate-directory','candidates'],
+  ['applicants','داوطلبان و پذیرش','.swtb22-candidate-directory','candidates'],
   ['applicants','پرونده دانشجوکاران','.ow-profile-section','profiles'],
   ['terms',null,'[aria-label="نیمسال‌ها و سهمیه‌های ساعات"]','terms'],
-  ['history',null,'.swtb22-history-focused','history'],
+  ['history','سوابق و خروجی فعالیت','.swtb22-history-focused','history'],
  ];
  for(const [vp,w,h] of [['desktop',1440,900],['mobile',390,844]]){
   await page.setViewportSize({width:w,height:h});
@@ -71,9 +71,9 @@ try{
    const b=await target.boundingBox();assert.ok(b&&b.x+b.width>0&&b.x< w&&b.y+b.height>0&&b.y<h,'inaccessible '+name);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'document overflow '+name);
    await page.screenshot({path:resolve(out,'form-'+vp+'-'+name+'.png'),animations:'disabled'});};
-  const open=async(choice)=>{await route('tasks').click();await button('+ تعریف کار').click();await page.getByRole('dialog',{name:'تعریف کار جدید'}).getByRole('button',{name:choice}).click();};
+  const open=async(choice)=>{await route('tasks').click();await page.getByRole('group',{name:/^بخش‌های /}).getByRole('button',{name:'وظایف واگذارشده',exact:true}).click();await button('+ تعریف کار').click();await page.getByRole('dialog',{name:'تعریف کار جدید'}).getByRole('button',{name:choice}).click();};
   const close=async(d)=>{await d.getByRole('button',{name:'بستن و حفظ پیش‌نویس'}).click();await d.waitFor({state:'hidden'});};
-  await route('tasks').click();const search=page.getByLabel('جست‌وجوی عنوان کار');
+  await route('tasks').click();await page.getByRole('group',{name:/^بخش‌های /}).getByRole('button',{name:'وظایف واگذارشده',exact:true}).click();const search=page.getByLabel('جست‌وجوی عنوان کار');
   await search.fill('نوبت مصنوعی');const item=page.locator('.ow-task-results .ow-item').filter({hasText:'نوبت مصنوعی کتابخانه'});await item.waitFor();
   await item.locator('summary').click();await capture('task-detail',item.locator('.ow-task-detail'));
   await search.fill('QA_NO_TASK_MATCH_2937');await capture('task-empty-filter',page.getByText('کاری با فیلترهای انتخاب‌شده پیدا نشد.',{exact:true}));await search.fill('');
