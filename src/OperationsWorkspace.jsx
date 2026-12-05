@@ -2839,6 +2839,7 @@ export function WorkerOperations({profile,navigation,setNavigation,refreshRevisi
     // Manual help never changes the automatic-offer preference.
     setGuideWelcomeWorkerId(null)
     setSelectedTaskId(null)
+    setMobileMenuOpen(false)
     guideReturnSection.current=section
     if(settingsOpen)onToggleSettings?.()
     updateNavigation({section:scope==='all'?'tasks':scope})
@@ -2848,9 +2849,11 @@ export function WorkerOperations({profile,navigation,setNavigation,refreshRevisi
     const previousScope=guideScope
     setGuideScope(null)
     updateNavigation({section:guideReturnSection.current})
-    requestAnimationFrame(()=>document.querySelector(
-      `[data-swtb-guide="help-${previousScope==='all'?'global':previousScope}"]`
-    )?.focus({preventScroll:true}))
+    requestAnimationFrame(()=>{
+     const trigger=document.querySelector(`[data-swtb-guide="help-${previousScope==='all'?'global':previousScope}"]`)
+     const focusTarget=trigger?.getClientRects().length?trigger:mobileMenuButtonRef.current
+     focusTarget?.focus({preventScroll:true})
+    })
   }
   const emptyText={
     action:'اکنون کاری که نیازمند اقدام شما باشد وجود ندارد.',

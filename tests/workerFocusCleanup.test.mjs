@@ -38,7 +38,7 @@ test('server-authoritative per-unit data remains compact and never silently zero
 })
 
 test('secondary help uses click and keyboard, native hover title, Escape dismissal',()=>{
- assert.match(hint,/<details className="ow-worker-info-hint"/)
+ assert.match(hint,/<details[^>]*className="ow-worker-info-hint"/)
  assert.match(hint,/<summary aria-label=\{label\} title=\{text\}>/)
  assert.match(hint,/event\.key==='Escape'/)
  assert.match(hint,/event\.currentTarget\.open=false/)

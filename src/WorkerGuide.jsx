@@ -80,13 +80,22 @@ export function WorkerGuideSpotlight({scope,currentSection,onNavigate,onClose,in
  },[activeSection,currentSection,onNavigate])
  useLayoutEffect(()=>{
   if(!active||activeSection!==currentSection)return
-  let frame=0
+  let frame=0,missingTimer=0,missingSince=null,observed=null
   const measure=()=>{
    const node=document.querySelector(elementSelector)
    if(!node||!node.getClientRects().length){
-    setLayout({missing:true,vw:window.innerWidth,vh:window.innerHeight})
+    // Lazy routes may not have mounted yet. Do not present a false unavailable warning.
+    if(missingSince===null)missingSince=performance.now()
+    const remaining=900-(performance.now()-missingSince)
+    clearTimeout(missingTimer)
+    if(remaining>0){
+     setLayout({pending:true,vw:window.innerWidth,vh:window.innerHeight})
+     missingTimer=setTimeout(scheduled,Math.ceil(remaining)+1)
+    }else setLayout({missing:true,vw:window.innerWidth,vh:window.innerHeight})
     return
    }
+   clearTimeout(missingTimer);missingSince=null
+   if(node!==observed){observer?.disconnect();observer?.observe(node);observed=node}
    let rect=node.getBoundingClientRect()
    // Programmatic guidance may reveal an anchor, but never submits an action.
    if(rect.bottom>window.innerHeight-14||rect.top<10){
@@ -114,23 +123,19 @@ export function WorkerGuideSpotlight({scope,currentSection,onNavigate,onClose,in
    setLayout({vw,vh,cut,left,top,pw})
   }
   const scheduled=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(measure)}
-  scheduled()
-  const target=document.querySelector(elementSelector)
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(scheduled):null
-  if(target)observer?.observe(target)
-  // Async profile/hour summaries may mount after the section navigation.
-  // Retry when that specific target appears instead of showing a permanent
-  // "missing element" step. No polling or external service is involved.
-  const missing=(!target&&typeof MutationObserver==='function')
-    ?new MutationObserver(()=>{
-      if(document.querySelector(elementSelector)){missing.disconnect();scheduled()}
-     }):null
+  const missing=typeof MutationObserver==='function'?new MutationObserver(()=>{
+   const target=document.querySelector(elementSelector)
+   if(target!==observed&&target?.getClientRects().length)scheduled()
+  }):null
   if(missing)missing.observe(document.getElementById('ow-b3-main')||document.body,
-    {childList:true,subtree:true})
+    {childList:true,subtree:true,attributes:true,attributeFilter:['hidden']})
+  scheduled()
   window.addEventListener('resize',scheduled)
   window.addEventListener('scroll',scheduled,true)
   return()=>{
    cancelAnimationFrame(frame)
+   clearTimeout(missingTimer)
    observer?.disconnect()
    missing?.disconnect()
    window.removeEventListener('resize',scheduled)
@@ -146,6 +151,7 @@ export function WorkerGuideSpotlight({scope,currentSection,onNavigate,onClose,in
  const viewportWidth=layout?.vw||window.innerWidth
  const viewportHeight=layout?.vh||window.innerHeight
  const ready=activeSection===currentSection&&Boolean(layout?.cut||layout?.missing)
+ const pending=activeSection===currentSection&&Boolean(layout?.pending)
  const mask=ready&&layout?.cut
    ?`M0 0H${viewportWidth}V${viewportHeight}H0Z M${layout.cut.x} ${layout.cut.y}h${layout.cut.w}v${layout.cut.h}h-${layout.cut.w}Z`
    :`M0 0H${viewportWidth}V${viewportHeight}H0Z`
@@ -173,7 +179,7 @@ export function WorkerGuideSpotlight({scope,currentSection,onNavigate,onClose,in
      <path d={mask} fillRule="evenodd" fill="rgba(10,32,45,.66)"/>
    </svg>
    <section key={`${scope}-${index}`} className="swtb-guide-popover" data-guide-ready={ready?'true':'false'}
-     style={layout?.missing?{left:'50%',top:'50%',transform:'translate(-50%,-50%)',visibility:ready?'visible':'hidden'}
+     style={layout?.missing||layout?.pending?{left:'50%',top:'50%',width:Math.min(356,viewportWidth-24),transform:'translate(-50%,-50%)',visibility:ready||pending?'visible':'hidden'}
       :{left:layout?.left??12,top:layout?.top??12,width:layout?.pw??356,visibility:ready?'visible':'hidden'}}
      aria-label="مرحله راهنما">
      <div className="swtb-guide-popover__top">
@@ -183,6 +189,7 @@ export function WorkerGuideSpotlight({scope,currentSection,onNavigate,onClose,in
      </div>
      <h2 id="swtb-guide-step-title" tabIndex={-1} ref={heading}>{active.title}</h2>
      <p>{active.description}</p>
+     {pending&&<p role="status">در حال آماده‌سازی این بخش…</p>}
      {layout?.missing&&<p className="swtb-guide-error" role="status">
        این قسمت اکنون در دسترس نیست؛ می‌توانید مرحله بعد را ببینید.
      </p>}

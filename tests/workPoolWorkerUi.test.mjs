@@ -44,6 +44,8 @@ before(async()=>{
  globalThis.window=dom.window
  globalThis.document=dom.window.document
  globalThis.HTMLElement=dom.window.HTMLElement
+ globalThis.requestAnimationFrame=dom.window.requestAnimationFrame.bind(dom.window)
+ globalThis.cancelAnimationFrame=dom.window.cancelAnimationFrame.bind(dom.window)
  globalThis.IS_REACT_ACT_ENVIRONMENT=true
  ;({createRoot}=await import('react-dom/client'))
  server=await createServer({server:{middlewareMode:true},plugins:[fake],
@@ -52,7 +54,7 @@ before(async()=>{
 })
 after(async()=>{
  await server?.close();dom?.window.close()
- for(const p of ['window','document','HTMLElement','IS_REACT_ACT_ENVIRONMENT',
+ for(const p of ['window','document','HTMLElement','requestAnimationFrame','cancelAnimationFrame','IS_REACT_ACT_ENVIRONMENT',
   '__poolReads','__poolClaims','__poolClaimed','__poolDenied','__claimDenied',
   '__poolCommitOnDenied','__poolDeniedAfterClaim'])
    delete globalThis[p]
