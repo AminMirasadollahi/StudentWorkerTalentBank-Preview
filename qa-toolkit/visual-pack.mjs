@@ -39,7 +39,41 @@ export const JOBS=[
       "shell-mobile-candidates.png",
       "shell-mobile-profiles.png",
       "shell-mobile-terms.png",
-      "shell-mobile-history.png"
+      "shell-mobile-history.png",
+      "form-desktop-task-detail.png",
+      "form-desktop-task-empty-filter.png",
+      "form-desktop-task-help.png",
+      "form-desktop-direct-worker-picker.png",
+      "form-desktop-direct-window-date.png",
+      "form-desktop-direct-prerequisites.png",
+      "form-desktop-direct-bottom.png",
+      "form-desktop-batch-row-settings.png",
+      "form-desktop-batch-matrix.png",
+      "form-desktop-batch-matrix-empty.png",
+      "form-desktop-batch-validation.png",
+      "form-desktop-opportunity-range-date.png",
+      "form-desktop-opportunity-fixed-share.png",
+      "form-desktop-opportunity-choice-share.png",
+      "form-desktop-opportunity-validation.png",
+      "form-desktop-opportunity-preview.png",
+      "form-desktop-approval-help.png",
+      "form-mobile-task-detail.png",
+      "form-mobile-task-empty-filter.png",
+      "form-mobile-task-help.png",
+      "form-mobile-direct-worker-picker.png",
+      "form-mobile-direct-window-date.png",
+      "form-mobile-direct-prerequisites.png",
+      "form-mobile-direct-bottom.png",
+      "form-mobile-batch-row-settings.png",
+      "form-mobile-batch-matrix.png",
+      "form-mobile-batch-matrix-empty.png",
+      "form-mobile-batch-validation.png",
+      "form-mobile-opportunity-range-date.png",
+      "form-mobile-opportunity-fixed-share.png",
+      "form-mobile-opportunity-choice-share.png",
+      "form-mobile-opportunity-validation.png",
+      "form-mobile-opportunity-preview.png",
+      "form-mobile-approval-help.png"
     ]
   },
   {
@@ -217,7 +251,21 @@ export const JOBS=[
     "mobile-window-pending.png",
     "mobile-profile-change.png",
     "mobile-profile-followup.png",
-    "mobile-window-draining.png"
+    "mobile-window-draining.png",
+    "desktop-report-extra-help.png",
+    "desktop-report-extra-invalid.png",
+    "desktop-report-extra-ready.png",
+    "desktop-correction-bottom.png",
+    "desktop-profile-invalid.png",
+    "desktop-profile-ready.png",
+    "desktop-profile-rejected-detail.png",
+    "mobile-report-extra-help.png",
+    "mobile-report-extra-invalid.png",
+    "mobile-report-extra-ready.png",
+    "mobile-correction-bottom.png",
+    "mobile-profile-invalid.png",
+    "mobile-profile-ready.png",
+    "mobile-profile-rejected-detail.png"
   ]
 },
 {
@@ -346,19 +394,19 @@ export const JOBS=[
 export const GAPS=[
   [
     "مدیر",
-    "نسخه فعلی همه صفحات داخلی افراد/کارتابل/نیمسال در یک OpsApp کاملاً هماهنگ با پرچم‌های انتشار؛ نه fixtureهای ماژولی"
+    "جزئیات و عملیات افراد/کارتابل/نیمسال با داده نماینده، در پوسته جاری"
   ],
   [
     "مدیر",
-    "فرم واگذاری مستقیم بازه‌ای تکمیل‌شده، رسید V4، نمایش فیلدهای تاریخ و پیش‌نیازها در همه حالات؛ تأیید/اصلاح گزارش V4"
+    "رسید واگذاری V4 و تأیید/اصلاح گزارش V4؛ فرم مستقیم و پیش‌نیاز در پوشش مصنوعی جدید"
   ],
   [
     "مدیر",
-    "فرصت روزمحور/بازه‌ای و سهم/ظرفیت در پوسته فعلی؛ پیش‌نمایش و انتشار موفق"
+    "انتشار موفق و بازخوانی فرصت در جریان مستقل؛ فرم بازه و سهم و اعتبارسنجی در پوشش مصنوعی جدید"
   ],
   [
     "مدیر",
-    "موبایل پوسته کامل و همه پنجره‌ها؛ حالت های بازیابی و مرورگر واقعی"
+    "موبایل پنجره‌های باقیمانده؛ حالت‌های بازیابی و مرورگر واقعی"
   ],
   [
     "دانشجوکار",
@@ -366,7 +414,7 @@ export const GAPS=[
   ],
   [
     "دانشجوکار",
-    "ویرایش حضور هفتگی/استثنا، برنامه همکاران، ثبت واقعی درخواست اصلاح حساب؛ توضیح برنامه همکاران در حالت فعال و جزئیات تکمیلی"
+    "ویرایش حضور هفتگی/استثنا، ثبت واقعی درخواست اصلاح حساب؛ برنامه همکاران در پوشش مصنوعی موجود"
   ],
   [
     "دانشجوکار",

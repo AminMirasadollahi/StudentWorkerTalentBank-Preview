@@ -66,6 +66,50 @@ try{
    await page.evaluate(()=>window.scrollTo(0,0));
    await page.screenshot({path:resolve(out,'shell-'+vp+'-'+name+'.png'),animations:'disabled'});
   }
+  // Repeat the highest-use form states at both viewport sizes. Nothing is submitted.
+  const capture=async(name,target)=>{await target.waitFor({state:'visible'});await target.scrollIntoViewIfNeeded();
+   const b=await target.boundingBox();assert.ok(b&&b.x+b.width>0&&b.x< w&&b.y+b.height>0&&b.y<h,'inaccessible '+name);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'document overflow '+name);
+   await page.screenshot({path:resolve(out,'form-'+vp+'-'+name+'.png'),animations:'disabled'});};
+  const open=async(choice)=>{await route('tasks').click();await button('+ تعریف کار').click();await page.getByRole('dialog',{name:'تعریف کار جدید'}).getByRole('button',{name:choice}).click();};
+  const close=async(d)=>{await d.getByRole('button',{name:'بستن و حفظ پیش‌نویس'}).click();await d.waitFor({state:'hidden'});};
+  await route('tasks').click();const search=page.getByLabel('جست‌وجوی عنوان کار');
+  await search.fill('نوبت مصنوعی');const item=page.locator('.ow-task-results .ow-item').filter({hasText:'نوبت مصنوعی کتابخانه'});await item.waitFor();
+  await item.locator('summary').click();await capture('task-detail',item.locator('.ow-task-detail'));
+  await search.fill('QA_NO_TASK_MATCH_2937');await capture('task-empty-filter',page.getByText('کاری با فیلترهای انتخاب‌شده پیدا نشد.',{exact:true}));await search.fill('');
+  const taskHelp=page.locator('details.ow-context-help').filter({hasText:'راهنمای وضعیت کارها'});await taskHelp.locator('summary').click();await capture('task-help',taskHelp);await taskHelp.locator('summary').click();
+  await open(/واگذاری مستقیم/);let d=page.getByRole('dialog',{name:'واگذاری مستقیم کار جدید'});await d.waitFor();
+  let schedule=d.locator('select:has(option[value="single_report_window"])');await schedule.selectOption('single_report_window');
+  await d.getByLabel('عنوان کار',{exact:true}).fill('عنوان نمونه بازه‌ای');await d.getByLabel('شرح مورد انتظار').fill('شرح آزمایشی بدون ثبت');
+  await d.getByLabel('واحد انجام کار',{exact:true}).selectOption('research');
+  const picker=d.getByRole('group',{name:'انتخاب دانشجوکاران'});if(await picker.locator('details').getAttribute('open')===null)await picker.locator('summary').click();await picker.getByRole('checkbox').first().check();
+  await capture('direct-worker-picker',picker);
+  await d.getByRole('button',{name:'پایان بازه کار',exact:true}).click();await capture('direct-window-date',d.locator('.jd-popup'));await page.keyboard.press('Escape');
+  const pre=d.locator('details').filter({hasText:'پیش‌نیازها (اختیاری)'});if(await pre.getAttribute('open')===null)await pre.locator('summary').click();await capture('direct-prerequisites',pre.getByRole('searchbox'));
+  await capture('direct-bottom',d.locator('button[type=submit]'));await close(d);
+  await open(/واگذاری مجموعه‌ای/);d=page.getByRole('dialog',{name:'واگذاری مجموعه‌ای کارها'});await d.waitFor();
+  const first=d.locator('.swtb24-batch-row').first();await first.getByLabel('عنوان کار ۱',{exact:true}).fill('کار یک آزمایشی');
+  const detail=first.locator('details');if(await detail.getAttribute('open')===null)await detail.locator('summary').click();await detail.getByLabel('روز اختصاصی',{exact:true}).check();await capture('batch-row-settings',detail.getByLabel('روز اختصاصی کار ۱'));await detail.getByLabel('روز اختصاصی',{exact:true}).uncheck();await detail.locator('summary').click();
+  await d.getByRole('button',{name:'+ افزودن کار دیگر',exact:true}).click();const matrix=d.getByRole('region',{name:'جدول تخصیص مسئولان'});
+  await matrix.waitFor();await matrix.locator('tbody tr').last().getByRole('checkbox').first().check();await capture('batch-matrix',matrix);
+  const matrixSearch=d.getByLabel('جست‌وجوی دانشجوکار در ماتریس');await matrixSearch.fill('QA_NO_MATCH_MATRIX');await capture('batch-matrix-empty',d.getByText('دانشجوکار فعالی مطابق جست‌وجو یافت نشد.',{exact:true}));await matrixSearch.fill('');
+  assert.equal(await matrix.locator('tbody tr').last().getByRole('checkbox').first().isChecked(),true);
+  await d.getByRole('button',{name:'بررسی تخصیص',exact:true}).click();await capture('batch-validation',d.getByRole('heading',{name:'موارد نیازمند اصلاح'}));
+  await d.getByRole('button',{name:'حذف کار ۲'}).click();await close(d);
+  await open(/انتشار فرصت کاری/);d=page.getByRole('dialog',{name:'انتشار فرصت کاری'});await d.waitFor();
+  const form=d.locator('form.swtb19-unified-work__form');await form.waitFor();
+  await form.getByLabel('عنوان کار',{exact:true}).fill('فرصت آزمایشی بدون ثبت');await form.locator('textarea').first().fill('شرح کاملاً مصنوعی برای ارزیابی فرم انتشار فرصت');
+  await form.getByLabel('حجم کل تخمینی (دقیقه)').fill('120');await form.getByRole('radio',{name:'در یک بازه زمانی'}).check();
+  await form.getByRole('button',{name:'تاریخ پایان کار',exact:true}).click();await capture('opportunity-range-date',form.locator('.jd-popup'));await page.keyboard.press('Escape');
+  const advanced=form.locator('details.swtb19-unified-work__details');if(await advanced.getAttribute('open')===null)await advanced.locator('summary').click();await advanced.getByRole('radio',{name:'سهم مشخص برای هر نفر'}).check();await capture('opportunity-fixed-share',advanced.getByLabel('سهم استاندارد هر نفر (دقیقه)'));
+  await advanced.getByRole('radio',{name:'دانشجو سهم خودش را انتخاب کند'}).check();await advanced.getByLabel('حداقل سهم (دقیقه)').fill('30');await advanced.getByLabel('حداکثر سهم (دقیقه)').fill('60');await advanced.getByLabel('گام سهم (دقیقه)').fill('30');
+  await capture('opportunity-choice-share',advanced.getByLabel('حداقل سهم (دقیقه)'));
+  await advanced.getByLabel('حداکثر سهم (دقیقه)').fill('10');assert.equal(await form.locator('button[type=submit]').isDisabled(),true);await capture('opportunity-validation',form.locator('.swtb19-unified-work__preview'));
+  await advanced.getByLabel('حداکثر سهم (دقیقه)').fill('60');await capture('opportunity-preview',form.locator('.swtb19-unified-work__preview'));
+  await close(d);
+  await route('inbox').click();await page.getByRole('group',{name:/^بخش‌های /}).getByRole('button',{name:'تأیید ساعات',exact:true}).click();
+  const approvalHelp=page.locator('details.ow-context-help').filter({hasText:'راهنمای صف بررسی'});await approvalHelp.locator('summary').click();await capture('approval-help',approvalHelp);await approvalHelp.locator('summary').click();
+
  }
 
  const c=await counts();assert.equal(c.reserves,0);assert.equal(c.commits,0);assert.equal(c.acks,0);assert.equal(c.legacyFallback,0);assert.equal(blocked,0);assert.deepEqual(errors,[]);

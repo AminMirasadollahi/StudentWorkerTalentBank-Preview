@@ -33,6 +33,22 @@ try{
  await d.getByRole('button',{name:'تاریخ انجام کار',exact:true}).click();await snap('desktop-window-correction-date',d.locator('.jd-popup'));await page.keyboard.press('Escape');await close(d);
  d=await open('QA-V4-GRACE');assert.equal(await d.locator('button[type=submit]').isDisabled(),true);await snap('desktop-window-grace',d);await close(d);
  d=await open('QA-V4-EXPIRED');assert.equal(await d.locator('button[type=submit]').isDisabled(),true);await snap('desktop-window-expired',d);await close(d);
+
+ // Expanded help, validation and correction on both common viewports, no additional submission.
+ for(const [prefix,width,height] of [['desktop',1440,900],['mobile',390,844]]){
+  await page.setViewportSize({width,height});
+  d=await open('QA-V4-OPEN');
+  const help=d.locator('.ow-extra-help-trigger');await help.click();await snap(prefix+'-report-extra-help',d.locator('.ow-extra-help-note'));assert.equal(await help.getAttribute('aria-expanded'),'true');await help.click();
+  await d.locator('.ow-extra-toggle input').check();await d.locator('input[type=number]').fill('90');await d.locator('select').selectOption('equipment_issue');await d.locator('textarea').last().fill('');
+  assert.equal(await d.locator('button[type=submit]').isDisabled(),true);await snap(prefix+'-report-extra-invalid',d.locator('button[type=submit]'));
+  await d.locator('textarea').last().fill('دلیل کاملاً ساختگی برای آزمایش اعتبارسنجی');assert.equal(await d.locator('button[type=submit]').isEnabled(),true);await snap(prefix+'-report-extra-ready',d.locator('button[type=submit]'));await close(d);
+  d=await open('QA-V4-CORRECTION');await snap(prefix+'-correction-bottom',d.locator('button[type=submit]'));await close(d);
+  await nav.getByRole('button',{name:'حساب من',exact:true}).click();await page.getByRole('button',{name:'درخواست اصلاح و پیگیری'}).click();
+  let p=page.locator('#ow-profile-change-dialog');await p.waitFor();await p.getByLabel('مشخصه موردنظر').selectOption('full_name');await p.getByLabel('مقدار پیشنهادی').fill('نام کاملاً آزمایشی');await p.locator('textarea').fill('کوتاه');assert.equal(await p.locator('button[type=submit]').isDisabled(),true);await snap(prefix+'-profile-invalid',p.locator('button[type=submit]'));
+  await p.locator('textarea').fill('توضیح نمونه برای اصلاح نام در آزمون');assert.equal(await p.locator('button[type=submit]').isEnabled(),true);await snap(prefix+'-profile-ready',p.locator('button[type=submit]'));
+  await p.getByRole('button',{name:/پیگیری درخواست‌ها/}).click();const rejected=p.locator('.ow-profile-request-item').filter({hasText:'رد شد'});await rejected.locator('summary').click();await snap(prefix+'-profile-rejected-detail',rejected.locator('details'));
+  await p.getByRole('button',{name:'بستن پنجره اصلاح مشخصات'}).click();await nav.getByRole('button',{name:'کارهای من',exact:true}).click();await card('QA-V4-OPEN').waitFor();
+ }
  await page.setViewportSize({width:390,height:844});
  d=await open('QA-V4-CORRECTION');await snap('mobile-window-correction',d);await close(d);
  d=await open('QA-V4-OPEN');await d.locator('.ow-extra-toggle input').uncheck();await d.locator('textarea').first().fill('گزارش نهایی کاملاً مصنوعی');await snap('mobile-window-final-report',d);
