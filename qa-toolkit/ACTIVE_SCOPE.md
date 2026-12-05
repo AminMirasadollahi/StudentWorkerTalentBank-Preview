@@ -1,59 +1,64 @@
-# SWTB active QA scope — panels first
+# SWTB active QA scope — integrated manager and student-worker panels
 
 **Effective date:** 2026-12-05  
 **Status:** Active review direction for the Pages186 QA workstream.
 
-This scope narrows the active QA effort to the two operational panels and the workflows that connect them. It does not replace or delete earlier project documentation, test records, or evidence.
+## Goal
 
-## Priority 1 — Student-worker panel
+Evaluate the Student Worker Talent Bank as **one connected application**, covering both the manager panel and the student-worker panel, their UI/UX, functional behavior, and the workflows that pass information and actions between them.
 
-The student-worker panel receives the highest priority, especially for UI/UX. Review the current released panel in desktop and mobile layouts, including:
+This is one QA workstream and one combined assessment/report. Do not organize the work as separate manager and student-worker projects or as a fixed sequence of "finish one panel, then start the other". Internal test jobs may target a particular screen or component where that keeps a test small and reliable, but findings and acceptance are assessed together at application/workflow level.
 
-- Navigation, page hierarchy, clarity of labels, and ease of reaching common actions.
-- My tasks, task details, task states, and available opportunities/work pool.
-- Presence schedule, calendar, date selection, and relevant colleague/availability information.
-- Work reports, report receipts, correction requests, deadlines, and visible status changes.
-- History, profile details, profile correction, account settings, and mobile navigation.
-- Empty, loading, success, validation, permission, and network-error states.
-- RTL layout, responsive behavior, keyboard/focus behavior, readable content density, and touch-target usability.
+## What the assessment covers
 
-The goal is not merely to capture screenshots: identify concrete friction, confusing states, unnecessary steps, inconsistent controls, and functional mismatches, then prioritize and retest them.
+### UI/UX across both panels
 
-## Priority 2 — Manager panel
+- Navigation, page hierarchy, labels, terminology, clarity of actions, and consistency.
+- Desktop and mobile layouts, RTL behavior, responsive breakpoints, and content density.
+- Forms, dialogs, calendars, tables, filters, selection states, and action placement.
+- Loading, empty, validation, success, permission, network-error, and recovery feedback.
+- Keyboard/focus behavior, readable content, and practical touch-target usability.
 
-Review the manager panel for functional correctness and UI/UX across desktop and mobile, including:
+### Functional behavior across both panels
 
-- Manager inbox, approvals, report review, correction, and decision feedback.
-- Individual and batch task assignment, selection retention, prerequisites, and recovery.
-- Presence calendar, schedule editing, and worker-level views.
-- Student-worker directory, profiles, membership and account lifecycle.
-- Opportunities, terms, capacity/quota controls, and activation.
-- History, reports, filters, exports, settings, and error/empty states.
+- Manager-side task assignment, batch assignment, opportunities, schedules, approvals, reports, profiles, terms, quotas, history, and settings.
+- Student-worker-side task and opportunity visibility, task actions, presence schedule, reports, correction requests, history, profile, and account settings.
+- Correct role access, data ownership, state transitions, validation, receipts, retries, and read-back after an action.
+- Consistency between what one panel submits or changes and what the other panel subsequently displays.
 
-Functional review must verify that the interface state, action result, and subsequent read-back agree. A visually correct form alone is not evidence that an operation completed correctly.
+### Connected workflows — first-class assessment scenarios
 
-## Priority 3 — Cross-panel workflows
+Evaluate a workflow end to end whenever it crosses the two panels. Representative scenarios include:
 
-Verify the end-to-end handoffs between the two panels:
+1. Manager creates/assigns a task or publishes an opportunity → the intended student-worker sees the correct item and details.
+2. Student-worker takes the permitted action or submits a work report → the manager sees the corresponding item in the correct queue.
+3. Manager approves, rejects, or requests correction → the student-worker sees the correct resulting state and can take the next permitted action.
+4. Schedule, reported/approved hours, task status, and history remain consistent after the workflow and subsequent reads.
+5. Failed, delayed, retried, or resumed actions do not create duplicate work or leave contradictory states.
 
-1. A manager assigns work and the correct student-worker can see it.
-2. The student-worker submits a report and it appears in the manager's review queue.
-3. The manager approves, rejects, or requests correction and the student-worker sees the corresponding result.
-4. Schedule, approved hours, and history remain consistent after the relevant actions and read-backs.
+These are examples of connected application behavior, not a requirement to create a large scenario catalogue. Start with the common, important workflows and expand only when a real coverage gap or defect justifies it.
 
-Use isolated synthetic fixtures for repeatable UI-state coverage. Any hosted or real-account validation remains a separate, explicitly authorized activity with its own exact scope. Do not infer Production acceptance from synthetic results.
+## One simple execution and reporting model
 
-## Deferred — Public registration form
+- Keep one QA Toolkit, one combined run for the selected assessment profile, and one consolidated report.
+- Reuse existing reviewed tests and fixtures. Do not create a second test framework, separate role-specific toolkits, or unnecessary infrastructure.
+- Individual runner jobs may remain internally separated by screen/component for reliability. That is an implementation detail; it must not turn into separate role-by-role assessment or acceptance.
+- Add a focused synthetic browser scenario for a cross-panel lifecycle where current evidence does not already prove the complete handoff. Keep it isolated and deterministic; do not use real accounts or Production writes.
+- Record findings by user-visible workflow and affected panel(s), with evidence, impact, and retest result. Prioritize by user impact, frequency, and functional risk — not by which panel is being tested first.
+- A PASS from a component fixture or screenshot does not establish that the connected workflow passed.
 
-The public registration form is **outside the active QA scope for now**. Do not add new registration-form jobs, expand its test coverage, or spend the current review cycle re-evaluating its 18-step flow.
+## Current evidence limitation
 
-Keep all existing registration documentation, prior test records, and evidence intact for possible later use. The `public-registration` row in `visual-surfaces.mjs` remains as a `NOT_TESTED` inventory/traceability entry only; it is not an active task and does not represent a missing job that must be added now.
+The current visual pack contains useful manager and student-worker synthetic jobs, and existing tests cover several component and integration behaviors. However, the inspected evidence does **not yet establish one complete manager-to-student-worker-to-manager lifecycle in a single connected browser scenario**. Track that as a specific, bounded coverage gap; do not describe it as already tested or build a broad new framework to address it.
 
-## Execution order
+All synthetic results must remain clearly distinguished from hosted/Staging/Production acceptance. Any live-account or hosted validation requires its own exact authorization and reviewed scope.
 
-1. Student-worker panel: UI/UX first, then functional behavior and state consistency.
-2. Manager panel: functional correctness and operational UI/UX.
-3. Cross-panel lifecycle: verify handoffs and read-back consistency.
-4. Fix only confirmed issues within the approved scope, then rerun the smallest relevant tests plus the necessary regression gates.
+## Deferred — public registration form
 
-Keep QA synthetic/read-only by default. No Production writes, deployment, release, or scope expansion is implied by this document.
+The public registration form is outside the active QA scope for now. Do not add new registration-form jobs or spend this review cycle expanding its coverage.
+
+Keep all existing registration documentation, prior test records, and evidence intact for possible later use. The public-registration row in visual-surfaces.mjs remains as a NOT_TESTED inventory/traceability entry only; it is not an active task and does not represent a missing job that must be added now.
+
+## Boundaries
+
+Keep QA synthetic/read-only by default. No Production writes, deployment, release, broad redesign, or scope expansion is implied by this document. Fix confirmed issues within the approved application scope, then rerun the smallest relevant tests plus the necessary regression gates.
