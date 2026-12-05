@@ -232,11 +232,11 @@ export const JOBS=[
   },
 {
   "id": "worker-window-v4",
-  "title": "دانشجوکار ـ گزارش کار بازه‌ای V4 و وضعیت‌های مرتبط",
+  "title": "دانشجوکار ـ برنامه حضور، گزارش کار بازه‌ای V4 و وضعیت‌های مرتبط",
   "file": "tests/browser/run-worker-window-visual.mjs",
   "dir": "swtb-worker-window-visual",
-  "mode": "actual WorkerOperations with exact V4 projection validator, fake in-memory report receipt, no hosted Auth",
-  "marker": "PASS V4_WORKER_VISUAL_REPORT_AND_DRAIN_SYNTHETIC",
+  "mode": "actual WorkerOperations with exact V4 projection validator, synthetic weekly presence drafts, fake in-memory report receipt, no hosted Auth",
+  "marker": "PASS V4_WORKER_REPORT_PRESENCE_AND_DRAIN_SYNTHETIC",
   "expected": [
     "desktop-window-inspector.png",
     "desktop-window-final-report.png",
@@ -265,7 +265,17 @@ export const JOBS=[
     "mobile-correction-bottom.png",
     "mobile-profile-invalid.png",
     "mobile-profile-ready.png",
-    "mobile-profile-rejected-detail.png"
+    "mobile-profile-rejected-detail.png",
+    "desktop-presence-week.png",
+    "desktop-presence-month.png",
+    "desktop-presence-week-overlap.png",
+    "desktop-presence-week-valid.png",
+    "desktop-presence-date-invalid.png",
+    "desktop-presence-date-valid.png",
+    "desktop-presence-date-unavailable.png",
+    "mobile-presence-week.png",
+    "mobile-presence-week-editor.png",
+    "mobile-presence-date-dialog.png"
   ]
 },
 {

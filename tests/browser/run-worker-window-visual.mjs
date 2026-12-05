@@ -59,9 +59,73 @@ try{
  await nav.getByRole('button',{name:'حساب من',exact:true}).click();await page.locator('.ow-self-profile').getByText('synthetic@example.invalid',{exact:true}).waitFor();
  await page.getByRole('button',{name:'درخواست اصلاح و پیگیری'}).click();const profile=page.locator('#ow-profile-change-dialog');await snap('mobile-profile-change',profile);
  await profile.getByRole('button',{name:/پیگیری درخواست‌ها/}).click();await profile.locator('.ow-profile-request-item').first().waitFor();await snap('mobile-profile-followup',profile.locator('.ow-profile-request-item').first());await profile.getByRole('button',{name:'بستن پنجره اصلاح مشخصات'}).click();
- await nav.getByRole('button',{name:'کارهای من',exact:true}).click();await page.locator('.ow-worker-focus-switch button').filter({hasText:'نیازمند اقدام'}).click();await card('QA-V4-CORRECTION').waitFor();
+ // Existing worker weekly schedule and daily exception editors; draft-only synthetic coverage.
+ await page.setViewportSize({width:1440,height:900});
+ await nav.getByRole('button',{name:'زمان حضور',exact:true}).click();
+ const presencePanel=page.locator('.ow-worker-availability-panel');await presencePanel.waitFor({state:'visible'});
+ const weekRegion=presencePanel.getByRole('region',{name:'برنامه ثابت هفتگی'});
+ const monthRegion=presencePanel.getByRole('region',{name:'تقویم حضور و استثناهای روزانه'});
+ await snap('desktop-presence-week',weekRegion);await snap('desktop-presence-month',monthRegion);
+
+ await weekRegion.getByRole('button',{name:'ویرایش برنامه شنبه نوبت 1',exact:true}).click();
+ let presenceWeeklyForm=weekRegion.locator('form.ow-slot-editor');await presenceWeeklyForm.waitFor({state:'visible'});
+ const presenceSave=presenceWeeklyForm.getByRole('button',{name:'ذخیره همین روز'});
+ await presenceWeeklyForm.getByLabel('ساعت شروع').selectOption('11');
+ await presenceWeeklyForm.getByLabel('دقیقه شروع').selectOption('30');
+ await presenceWeeklyForm.getByLabel('ساعت پایان').selectOption('12');
+ await presenceWeeklyForm.getByLabel('دقیقه پایان').selectOption('30');
+ await presenceWeeklyForm.getByText('بازه‌های حضور نمی‌توانند با یکدیگر هم‌پوشانی داشته باشند.',{exact:true}).waitFor();
+ assert.equal(await presenceSave.isDisabled(),true);
+ await snap('desktop-presence-week-overlap',presenceWeeklyForm);
+ await presenceWeeklyForm.getByLabel('ساعت شروع').selectOption('08');
+ await presenceWeeklyForm.getByLabel('دقیقه شروع').selectOption('00');
+ await presenceWeeklyForm.getByLabel('ساعت پایان').selectOption('10');
+ await presenceWeeklyForm.getByLabel('دقیقه پایان').selectOption('00');
+ assert.equal(await presenceSave.isEnabled(),true);
+ await snap('desktop-presence-week-valid',presenceWeeklyForm);
+ await presenceWeeklyForm.getByRole('button',{name:'انصراف'}).click();
+
+ await monthRegion.locator('.ow-month-day.is-today').click();
+ const presenceDateDialog=presencePanel.locator('dialog.ow-presence-date-dialog');
+ await presenceDateDialog.waitFor({state:'visible'});
+ const exceptionForm=presenceDateDialog.locator('form.ow-exception-inline');
+ await presenceDateDialog.getByRole('button',{name:'ویرایش نوبت جایگزین 1'}).click();
+ const exceptionInputs=presenceDateDialog.locator('.ow-date-slot-fields input');
+ await exceptionInputs.nth(0).fill('13:00');await exceptionInputs.nth(1).fill('12:00');
+ await exceptionForm.getByRole('alert').waitFor({state:'visible'});
+ const confirmException=presenceDateDialog.getByRole('button',{name:'تأیید ویرایش نوبت'});
+ const saveException=exceptionForm.locator('button[type=submit]');
+ assert.equal(await confirmException.isDisabled(),true);
+ assert.equal(await saveException.isDisabled(),true);
+ await snap('desktop-presence-date-invalid',exceptionForm);
+ await exceptionInputs.nth(0).fill('08:00');await exceptionInputs.nth(1).fill('09:00');
+ assert.equal(await confirmException.isEnabled(),true);await confirmException.click();
+ assert.equal(await saveException.isEnabled(),true);
+ await snap('desktop-presence-date-valid',exceptionForm);
+ await exceptionForm.getByRole('radio',{name:'ثبت عدم حضور'}).check();
+ assert.equal(await saveException.isEnabled(),true);
+ await snap('desktop-presence-date-unavailable',exceptionForm);
+ await presenceDateDialog.getByRole('button',{name:'بستن',exact:true}).click();
+ await presenceDateDialog.waitFor({state:'hidden'});
+ assert.equal(await page.evaluate(()=>globalThis.__qaWriteAttempts),0,'PRESENCE_DRAFT_MUST_NOT_WRITE');
+
+ await page.setViewportSize({width:390,height:844});
+ await snap('mobile-presence-week',weekRegion);
+ await weekRegion.getByRole('button',{name:'ویرایش برنامه شنبه نوبت 1',exact:true}).click();
+ presenceWeeklyForm=weekRegion.locator('form.ow-slot-editor');await presenceWeeklyForm.waitFor({state:'visible'});
+ await snap('mobile-presence-week-editor',presenceWeeklyForm);
+ await presenceWeeklyForm.getByRole('button',{name:'انصراف'}).click();
+ await monthRegion.locator('.ow-month-day.is-today').click();
+ await presenceDateDialog.waitFor({state:'visible'});
+ await snap('mobile-presence-date-dialog',presenceDateDialog.locator('form.ow-exception-inline'));
+ await presenceDateDialog.getByRole('button',{name:'بستن',exact:true}).click();
+ await presenceDateDialog.waitFor({state:'hidden'});
+ assert.equal(await page.evaluate(()=>globalThis.__qaWriteAttempts),0,'PRESENCE_DRAFT_MUST_NOT_WRITE');
+
+ await nav.getByRole('button',{name:'کارهای من',exact:true}).click();
+await page.locator('.ow-worker-focus-switch button').filter({hasText:'نیازمند اقدام'}).click();await card('QA-V4-CORRECTION').waitFor();
  await page.evaluate(()=>{globalThis.__qaWorkerData.window_release_state='typed_draining';globalThis.__qaRefresh()});await page.getByText('سامانه در وضعیت نگهداری است؛ مشاهده اطلاعات ممکن است اما اقدام جدید ثبت نمی‌شود.').first().waitFor();
  assert.equal(await card('QA-V4-CORRECTION').locator('.ow-worker-report-trigger').isDisabled(),true);await snap('mobile-window-draining',card('QA-V4-CORRECTION'));
  assert.ok(await page.evaluate(()=>globalThis.__qaV4Reads>0));assert.equal(await page.evaluate(()=>globalThis.__qaV2Reads||0),0);assert.equal(await page.evaluate(()=>globalThis.__qaV3Reads||0),0);assert.equal(await page.evaluate(()=>globalThis.__qaWriteAttempts),0);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- console.log('PASS V4_WORKER_VISUAL_REPORT_AND_DRAIN_SYNTHETIC');
+ console.log('PASS V4_WORKER_REPORT_PRESENCE_AND_DRAIN_SYNTHETIC');
 }finally{await context?.close().catch(()=>{});await browser?.close().catch(()=>{});await server?.close().catch(()=>{});}

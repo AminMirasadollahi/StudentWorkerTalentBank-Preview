@@ -26,7 +26,7 @@ export const SURFACES=[
  row('worker-profile','دانشجوکار','اصلاح مشخصات و پیگیری','PARTIAL','worker-window-v4','profile-','ثبت واقعی و پاسخ مدیر'),
  row('worker-dates','دانشجوکار','انتخاب تاریخ، پیش‌نیاز و لغو','PARTIAL','worker-states','(date-picker|prerequisite|cancelled)','V3 fixture'),
  row('worker-pool','دانشجوکار','فرصت‌ها، انتخاب و اشتراک','PARTIAL','worker-help-charter-v4','(pool-|guide-workpool-)','انتخاب موفق و بازخوانی واقعی V4'),
- row('worker-presence','دانشجوکار','برنامه حضور، تقویم، ویرایش و همکاران','PARTIAL','worker-help-charter-v4','(peers-|hint-availability|guide-availability-)','ویرایش هفتگی و استثنا'),
+ row('worker-presence','دانشجوکار','برنامه حضور، تقویم، ویرایش و همکاران','PARTIAL','worker-window-v4','presence-','نمایش همکاران و ثبت/بازخوانی واقعی'),
  row('worker-history','دانشجوکار','سوابق، فیلتر و تحلیل','PARTIAL','worker-states','history','V4 و تمام حالات داده'),
  row('worker-settings','دانشجوکار','تنظیمات و منوی موبایل','PARTIAL','worker-states','(settings|more-menu)','تنظیمات واقعی'),
  row('worker-welcome','دانشجوکار','خوش‌آمد، تیک عدم نمایش و ذخیره محلی','DECLARED','worker-help-charter-v4','welcome'),
