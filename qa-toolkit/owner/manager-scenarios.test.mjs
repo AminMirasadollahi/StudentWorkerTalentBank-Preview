@@ -11,7 +11,7 @@ if(!tool)throw Error('BROWSER_TOOL_DIR_REQUIRED')
 const {chromium}=createRequire(resolve(tool,'package.json'))('playwright')
 const ref='pmwxryavkrjcdobwkryw'
 for(const n of ['MANAGER_SHELL_UI','TASKS_FOCUS_UI','WORK_POOL_FOCUS_UI','REVIEW_FOCUS_UI','HISTORY_FOCUS_UI'])process.env['VITE_SWTB22_'+n]='true'
-Object.assign(process.env,{NODE_ENV:'production',VITE_SWTB_REV05_WINDOW_RELEASE:'true',VITE_SWTB32_TYPED_ASSIGNMENT_RELEASE:'true',VITE_SWTB32_TYPED_RELEASE_PROJECT_REF:ref,VITE_SWTB32_TYPED_RELEASE_ID:'a'.repeat(40),VITE_SWTB28_STAGING_REVIEW_UI:'false',VITE_SWTB22_RECOVERY_REVIEW_UI:'false',VITE_SWTB22_RECOVERY_RELEASE_UI:'true',VITE_SWTB22_RECOVERY_RELEASE_PROJECT_REF:ref,VITE_SWTB23_WORKER_POLICY_RELEASE:'true',VITE_SWTB24_R5_MANAGER_IA_UI:'true',VITE_SWTB19_UNIFIED_WORK_UI:'true',VITE_SWTB21_WORK_POOL_UI:'true',VITE_SWTB21_TERM_MEMBERSHIP_UI:'false',VITE_SWTB18_PRESENCE_APPROVAL_UI:'false',VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',VITE_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fake_build_only'})
+Object.assign(process.env,{NODE_ENV:'production',VITE_SWTB_REV05_WINDOW_RELEASE:'true',VITE_SWTB_M4_REVIEW_FIXTURE:'true',VITE_SWTB32_TYPED_ASSIGNMENT_RELEASE:'true',VITE_SWTB32_TYPED_RELEASE_PROJECT_REF:ref,VITE_SWTB32_TYPED_RELEASE_ID:'a'.repeat(40),VITE_SWTB28_STAGING_REVIEW_UI:'false',VITE_SWTB22_RECOVERY_REVIEW_UI:'false',VITE_SWTB22_RECOVERY_RELEASE_UI:'true',VITE_SWTB22_RECOVERY_RELEASE_PROJECT_REF:ref,VITE_SWTB23_WORKER_POLICY_RELEASE:'true',VITE_SWTB24_R5_MANAGER_IA_UI:'true',VITE_SWTB19_UNIFIED_WORK_UI:'true',VITE_SWTB21_WORK_POOL_UI:'true',VITE_SWTB21_TERM_MEMBERSHIP_UI:'false',VITE_SWTB18_PRESENCE_APPROVAL_UI:'false',VITE_SUPABASE_URL:'https://'+ref+'.supabase.co',VITE_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fake_build_only'})
 const out=resolve('test-results/swtb-owner-focused-synthetic')
 await mkdir(out,{recursive:true})
 const root=await mkdtemp(join(tmpdir(),'swtb74-resume-build-'))
@@ -109,6 +109,42 @@ try{
   await close(d);
   await route('inbox').click();await page.getByRole('group',{name:/^بخش‌های /}).getByRole('button',{name:'تأیید ساعات',exact:true}).click();
   const approvalHelp=page.locator('details.ow-context-help').filter({hasText:'راهنمای صف بررسی'});await approvalHelp.locator('summary').click();await capture('approval-help',approvalHelp);await approvalHelp.locator('summary').click();
+
+   const reviewList=page.getByRole('region',{name:'صف بررسی گزارش‌های ساعت ـ فهرست'});
+   const reviewRow=reviewList.getByRole('button',{name:/گزارش ساعت مصنوعی/});
+   await reviewRow.waitFor({state:'visible'});await reviewRow.click();
+   assert.equal(await reviewRow.getAttribute('aria-pressed'),'true');
+   const reviewInspector=page.getByRole('region',{name:'جزئیات درخواست انتخاب‌شده'});
+   const reviewCard=reviewInspector.locator('.ow-item');await reviewCard.waitFor({state:'visible'});
+   const approvedInput=reviewCard.locator('input[type="number"]');
+   const decisionNote=reviewCard.locator('input[maxlength="1000"]');
+   const approveButton=reviewCard.getByRole('button',{name:'تأیید ساعت'});
+   const changesButton=reviewCard.getByRole('button',{name:'نیازمند اصلاح'});
+   const rejectButton=reviewCard.getByRole('button',{name:'رد گزارش'});
+   assert.equal(await approveButton.isDisabled(),true);
+   assert.equal(await changesButton.isDisabled(),true);
+   assert.equal(await rejectButton.isDisabled(),true);
+   await capture('approval-selected-empty-note',reviewInspector);
+   await decisionNote.fill('توضیح مصنوعی لازم برای آزمون');
+   assert.equal(await approveButton.isEnabled(),true);
+   assert.equal(await changesButton.isEnabled(),true);
+   assert.equal(await rejectButton.isEnabled(),true);
+   await capture('approval-selected-ready',reviewCard);
+   assert.equal(await approvedInput.getAttribute('max'),'90');
+   await approvedInput.fill('91');
+   assert.equal(await approveButton.isDisabled(),true);
+   await capture('approval-over-requested',reviewCard);
+   await approvedInput.fill('60');
+   assert.equal(await approveButton.isEnabled(),true);
+   const reviewActions=reviewCard.locator('.ow-actions');
+   await reviewActions.scrollIntoViewIfNeeded();
+   const reviewActionsBox=await reviewActions.boundingBox();
+   assert.ok(reviewActionsBox&&reviewActionsBox.y>=0&&reviewActionsBox.y+reviewActionsBox.height<=h,'approval actions not fully visible '+vp);
+   await capture('approval-actions-bottom',reviewActions);
+   assert.equal(await page.evaluate(()=>globalThis.__qaWriteAttempts),0,'MANAGER_REVIEW_MUST_NOT_SUBMIT');
+   await reviewInspector.getByRole('button',{name:'بستن جزئیات'}).click();
+   assert.equal(await reviewRow.getAttribute('aria-pressed'),'false');
+
 
  }
 

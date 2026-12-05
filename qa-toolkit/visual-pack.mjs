@@ -57,6 +57,10 @@ export const JOBS=[
       "form-desktop-opportunity-validation.png",
       "form-desktop-opportunity-preview.png",
       "form-desktop-approval-help.png",
+      "form-desktop-approval-selected-empty-note.png",
+      "form-desktop-approval-selected-ready.png",
+      "form-desktop-approval-over-requested.png",
+      "form-desktop-approval-actions-bottom.png",
       "form-mobile-task-detail.png",
       "form-mobile-task-empty-filter.png",
       "form-mobile-task-help.png",
@@ -73,7 +77,11 @@ export const JOBS=[
       "form-mobile-opportunity-choice-share.png",
       "form-mobile-opportunity-validation.png",
       "form-mobile-opportunity-preview.png",
-      "form-mobile-approval-help.png"
+      "form-mobile-approval-help.png",
+      "form-mobile-approval-selected-empty-note.png",
+      "form-mobile-approval-selected-ready.png",
+      "form-mobile-approval-over-requested.png",
+      "form-mobile-approval-actions-bottom.png"
     ]
   },
   {

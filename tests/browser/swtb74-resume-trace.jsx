@@ -64,7 +64,10 @@ globalThis.__qaWriteAttempts=0
 // Only counters / synthetic fault controls are exposed; no real identity or records.
 globalThis.__qaDayBatch={counts:()=>({reserves:f.calls.filter(x=>x[1].p_action==='reserve').length,commits:f.calls.filter(x=>x[1].p_action==='commit').length,acks:f.calls.filter(x=>x[1].p_action==='acknowledge').length,reads:f.reads(),admin:f.calls.filter(x=>x[0]==='ops_is_admin').length,legacyFallback:globalThis.__qaWriteAttempts,deskReserves:f.calls.filter(x=>x[0]==='ops_desk_cancel_write_v1'&&x[1].p_action==='reserve').length,deskCommits:f.calls.filter(x=>x[0]==='ops_desk_cancel_write_v1'&&x[1].p_action==='commit').length,deskAcks:f.calls.filter(x=>x[0]==='ops_desk_cancel_control_v1'&&x[1].p_action==='acknowledge').length,deskReads,shiftCancelled}),deskReadMode:v=>{deskReadMode=v},lose:f.lose,refresh:()=>f.auth('TOKEN_REFRESHED'),logout:()=>f.auth('SIGNED_OUT'),holdAdmin:f.holdAdmin}
 
-globalThis.__qaAdminWork={...context.data,tasks:[task],workers:context.workers,time_entries:[],profile_requests:[],approved_minutes_total:0}
+const m4ReviewFixture=import.meta.env.VITE_SWTB_M4_REVIEW_FIXTURE==='true'
+const reviewTask={id:id(803),worker_id:worker,unit:'library',planned_date:today,estimate_minutes:60,original_estimate_minutes:60,state:'submitted',title:'گزارش ساعت مصنوعی',instructions:'شرح مصنوعی برای آزمون'}
+const reviewEntry={id:id(804),task_id:reviewTask.id,worker_id:worker,work_date:today,reported_minutes:90,review_state:'submitted',submitted_at:today+'T08:00:00Z',extra_time_reason_text:'علت کاملاً مصنوعی برای آزمون',worker_note:'توضیح مصنوعی دانشجو'}
+globalThis.__qaAdminWork={...context.data,tasks:[task,...(m4ReviewFixture?[reviewTask]:[])],workers:context.workers,time_entries:m4ReviewFixture?[reviewEntry]:[],profile_requests:[],approved_minutes_total:0}
 // The legacy WorkPool read fixture also needs a concrete term, independent of the typed proof provider.
 globalThis.__qaTerm=structuredClone(context.term)
 globalThis.__qaGeneralOffers=[];globalThis.__qaDeskOffers=[]

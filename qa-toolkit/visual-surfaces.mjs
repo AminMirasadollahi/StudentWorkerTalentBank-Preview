@@ -8,6 +8,7 @@ export const SURFACES=[
  row('manager-inbox','مدیر','کارتابل، انتخاب درخواست و تأیید ساعت','PARTIAL','manager-broader','1[678]-manager-','V4 و تمام تصمیم‌ها'),
  row('manager-task-detail','مدیر','فیلتر عنوان، جزئیات، حالت خالی و راهنمای کارها','DECLARED','manager-current','form-.*-task-'),
  row('manager-approval-help','مدیر','راهنمای صف بررسی ساعات','DECLARED','manager-current','form-.*-approval-help'),
+ row('manager-review-decision','مدیر','صف بررسی فعلی، انتخاب گزارش و اعتبارسنجی تصمیم','PARTIAL','manager-current','form-.*-approval-(selected-empty-note|selected-ready|over-requested|actions-bottom)','ثبت واقعی و بازخوانی پس از تصمیم؛ V4 تصمیم مستقل'),
  row('manager-direct','مدیر','واگذاری مستقیم روز / بازه و بازگشت فرم','DECLARED','manager-current','(state-direct-|form-.*-direct-)'),
  row('manager-batch','مدیر','واگذاری مجموعه‌ای، جست‌وجو و حفظ انتخاب','DECLARED','manager-current','(state-batch-|form-.*-batch-)'),
  row('manager-opportunity','مدیر','انتشار فرصت و فرم','PARTIAL','manager-current','(state-opportunity-|form-.*-opportunity-)','ثبت موفق و بازخوانی واقعی'),
