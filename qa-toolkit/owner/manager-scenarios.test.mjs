@@ -150,5 +150,42 @@ try{
 
  const c=await counts();assert.equal(c.reserves,0);assert.equal(c.commits,0);assert.equal(c.acks,0);assert.equal(c.legacyFallback,0);assert.equal(blocked,0);assert.deepEqual(errors,[]);
  assert.ok((await calls()).every(x=>x.action===null||x.action==='discover'));assert.ok((await calls()).some(x=>x.route==='ops_get_operations_v4'));assert.ok(!(await calls()).some(x=>x.route.startsWith('ops_window_')&&x.route!=='ops_window_release_status_v1'));
- console.log('SWTB_OWNER_FOCUSED_MANAGER_SYNTHETIC_PASS '+observed.join(','));
+
+ // Signed-out login and password-recovery request screens; no auth form is submitted.
+ await page.evaluate(()=>{try{sessionStorage.clear()}catch{}});
+ const authCapture=async(name,target)=>{
+  await target.waitFor({state:'visible'});await target.scrollIntoViewIfNeeded();
+  const v=page.viewportSize(),b=await target.boundingBox();
+  assert.ok(b&&b.x+b.width>0&&b.x<v.width&&b.y+b.height>0&&b.y<v.height,'auth surface inaccessible '+name);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'auth document overflow '+name);
+  await page.screenshot({path:resolve(out,'auth-'+name+'.png'),animations:'disabled'});
+ };
+ for(const mode of ['admin','worker']){
+  await page.goto('http://127.0.0.1:4189/'+entry+'?qaSignedOut=1&qaMode='+mode,{waitUntil:'domcontentloaded'});
+  const loginForm=page.locator('form.report-login-card');await loginForm.waitFor({state:'visible',timeout:15000});
+  const expectedHeading=mode==='worker'?'ورود به پنل دانشجوکار':'ورود به مدیریت دانشجوکارها';
+  assert.equal((await loginForm.locator('h1').innerText()).trim(),expectedHeading);
+  const email=loginForm.locator('input[type="email"]'),password=loginForm.locator('input[type="password"]');
+  assert.equal(await email.getAttribute('required'),'');
+  assert.equal(await password.getAttribute('required'),'');
+  assert.equal(await password.getAttribute('minlength'),'8');
+  await email.fill('invalid-email');await password.fill('short');
+  assert.equal(await loginForm.evaluate(el=>el.checkValidity()),false);
+  await email.fill(mode+'@example.test');await password.fill('ValidPass123');
+  assert.equal(await loginForm.evaluate(el=>el.checkValidity()),true);
+  for(const [viewport,width,height] of [['desktop',1440,900],['mobile',390,844]]){
+   await page.setViewportSize({width,height});
+   await authCapture(mode+'-login-'+viewport,loginForm);
+   await loginForm.getByRole('button',{name:'رمز عبورم را فراموش کرده‌ام'}).click();
+   assert.equal(await loginForm.locator('input[type="password"]').count(),0);
+   assert.ok((await loginForm.innerText()).includes('در صورت امکان'));
+   assert.equal(await loginForm.evaluate(el=>el.checkValidity()),true);
+   await authCapture(mode+'-recovery-'+viewport,loginForm);
+   await loginForm.getByRole('button',{name:'بازگشت به ورود با رمز'}).click();
+  }
+  assert.equal(await page.evaluate(()=>globalThis.__qaWriteAttempts),0,'AUTH_SCREEN_MUST_NOT_SUBMIT');
+ }
+ assert.deepEqual(errors,[]);
+ console.log('SWTB_OWNER_FOCUSED_MANAGER_AND_AUTH_SYNTHETIC_PASS '+observed.join(','));
+
 }finally{await context?.close().catch(()=>{});await browser?.close().catch(()=>{});await new Promise(r=>server?.httpServer?server.httpServer.close(r):r());await rm(root,{recursive:true,force:true})}

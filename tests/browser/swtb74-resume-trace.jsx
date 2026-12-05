@@ -60,6 +60,9 @@ function fixture(initial=null){
 }
 
 const f=fixture()
+const qaParams=new URLSearchParams(window.location.search)
+const qaMode=qaParams.get('qaMode')==='worker'?'worker':'admin'
+if(qaParams.get('qaSignedOut')==='1')f.auth('SIGNED_OUT')
 globalThis.__qaWriteAttempts=0
 // Only counters / synthetic fault controls are exposed; no real identity or records.
 globalThis.__qaDayBatch={counts:()=>({reserves:f.calls.filter(x=>x[1].p_action==='reserve').length,commits:f.calls.filter(x=>x[1].p_action==='commit').length,acks:f.calls.filter(x=>x[1].p_action==='acknowledge').length,reads:f.reads(),admin:f.calls.filter(x=>x[0]==='ops_is_admin').length,legacyFallback:globalThis.__qaWriteAttempts,deskReserves:f.calls.filter(x=>x[0]==='ops_desk_cancel_write_v1'&&x[1].p_action==='reserve').length,deskCommits:f.calls.filter(x=>x[0]==='ops_desk_cancel_write_v1'&&x[1].p_action==='commit').length,deskAcks:f.calls.filter(x=>x[0]==='ops_desk_cancel_control_v1'&&x[1].p_action==='acknowledge').length,deskReads,shiftCancelled}),deskReadMode:v=>{deskReadMode=v},lose:f.lose,refresh:()=>f.auth('TOKEN_REFRESHED'),logout:()=>f.auth('SIGNED_OUT'),holdAdmin:f.holdAdmin}
@@ -113,4 +116,4 @@ globalThis.__qaResumeTrace={
  now:()=>performance.now()-origin,
  entries:()=>trace.map(x=>({...x})).sort((a,b)=>a.seq-b.seq)
 }
-createRoot(document.getElementById('root')).render(<OpsApp/>)
+createRoot(document.getElementById('root')).render(<OpsApp mode={qaMode}/>)

@@ -81,7 +81,15 @@ export const JOBS=[
       "form-mobile-approval-selected-empty-note.png",
       "form-mobile-approval-selected-ready.png",
       "form-mobile-approval-over-requested.png",
-      "form-mobile-approval-actions-bottom.png"
+      "form-mobile-approval-actions-bottom.png",
+      "auth-admin-login-desktop.png",
+      "auth-admin-recovery-desktop.png",
+      "auth-admin-login-mobile.png",
+      "auth-admin-recovery-mobile.png",
+      "auth-worker-login-desktop.png",
+      "auth-worker-recovery-desktop.png",
+      "auth-worker-login-mobile.png",
+      "auth-worker-recovery-mobile.png"
     ]
   },
   {
