@@ -4,6 +4,7 @@ import {mkdir,rm,readFile,writeFile,lstat,readdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {PACK} from './pack.mjs';
 import {JOBS,GAPS,RELEASE} from './visual-pack.mjs';
+import {coverage} from './visual-surfaces.mjs';
 import {adjudicate,pngInfo,render} from './visual-report.mjs';
 const git=(...a)=>execFileSync('git',a,{encoding:'utf8'}).trim();
 process.chdir(git('rev-parse','--show-toplevel'));
@@ -27,11 +28,14 @@ for(const job of JOBS){
   try{const s=await lstat(path);if(!s.isFile()||s.isSymbolicLink())throw Error('INVALID_CAPTURE_FILE');const bytes=await readFile(path);files[f]=pngInfo(bytes);await writeFile(resolve(output,f),bytes);}
   catch(e){if(e.code!=='ENOENT')throw e;}
  }
- const row=adjudicate(job,{exitCode:run.status,signal:run.signal,output:log,files});rows.push(row);
+ const row=adjudicate(job,{exitCode:run.status,signal:run.signal,output:log,files});if(job.id==='worker-help-charter-v4'){
+  try{const o=JSON.parse(await readFile(resolve(dir,'observations.json'),'utf8'));if(!Array.isArray(o.findings)||o.findings.some(x=>typeof x!=='string'))throw Error('BAD_HELP_OBSERVATIONS');row.observations=o.findings;await writeFile(resolve(output,'observations.json'),JSON.stringify(o,null,2));}catch(e){row.observations=null;if(row.status==='PASS')row.status='INCONCLUSIVE';}
+ }
+ rows.push(row);
  console.log('VISUAL_JOB '+job.id+' '+row.status+' '+Object.keys(files).length+'/'+job.expected.length);
 }
 const captured=rows.reduce((n,r)=>n+r.states.filter(s=>s.status==='CAPTURED').length,0),expected=JOBS.reduce((n,j)=>n+j.expected.length,0);
-const report={release:RELEASE,commit:git('rev-parse','HEAD'),sourceTree:PACK.sourceTree,environment:'synthetic-only',status:rows.every(r=>r.status==='PASS')?'CAPTURE_SCOPE_PASS':'REVIEW_REQUIRED',humanVisualAcceptance:'NOT_RUN',captured,expected,rows,gaps:GAPS,uniqueImageHashes:new Set(rows.flatMap(r=>Object.values(r.files).map(f=>f.sha256))).size};
+const report={release:RELEASE,commit:git('rev-parse','HEAD'),sourceTree:PACK.sourceTree,environment:'synthetic-only',status:rows.every(r=>r.status==='PASS')?'CAPTURE_SCOPE_PASS':'REVIEW_REQUIRED',humanVisualAcceptance:'NOT_RUN',captured,expected,rows,coverage:coverage(rows),gaps:GAPS,uniqueImageHashes:new Set(rows.flatMap(r=>Object.values(r.files).map(f=>f.sha256))).size};
 await writeFile(resolve(dest,'receipt.json'),JSON.stringify(report,null,2));await writeFile(resolve(dest,'index.html'),render(report));
 console.log('VISUAL_REVIEW_RESULT '+JSON.stringify({status:report.status,captured,expected,uniqueImageHashes:report.uniqueImageHashes,jobs:rows.map(r=>[r.id,r.status])}));
 if(report.status!=='CAPTURE_SCOPE_PASS')process.exitCode=1;
