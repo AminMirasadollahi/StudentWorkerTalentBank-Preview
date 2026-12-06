@@ -14,11 +14,11 @@ const ref='pmwxryavkrjcdobwkryw'
 const fake='sb_publishable_swtb43_build_only'
 const pins=Object.freeze({
   ".env.production": "15eace438f52abaa4e75ae200f6ca8d0d933a3bc",
-  ".github/workflows/pages.yml": "535fd0e04e54c8b17e0c51c391d89281f04285a3",
+  ".github/workflows/pages.yml": "53b67c1f473a530c8ac86caccb16dca1323ef6b7",
   "index.html": "1aa11a1c46ebaea4748daf91ff3a4e39fd07637f",
   "package-lock.json": "ea49758d2445dcc6925dbf4febc5bc0844c50b95",
   "package.json": "af72ba27c31ed7d3c8d01f4036937331af6f0c3c",
-  "src": "feb97c71c92d82a3a8b4216ee3edac97bfd18f08",
+  "src": "6786211785e2562f77ed6d27d734fa77b8044f6e",
   "vite.config.js": "2553885f37533661066f19abfceb0fa5e81ab132"
 })
 const env=Object.freeze({

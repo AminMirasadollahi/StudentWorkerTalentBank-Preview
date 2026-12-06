@@ -86,6 +86,8 @@ before(async()=>{
  globalThis.window=dom.window
  globalThis.document=dom.window.document
  globalThis.HTMLElement=dom.window.HTMLElement
+ globalThis.requestAnimationFrame=dom.window.requestAnimationFrame.bind(dom.window)
+ globalThis.cancelAnimationFrame=dom.window.cancelAnimationFrame.bind(dom.window)
  globalThis.IS_REACT_ACT_ENVIRONMENT=true
  globalThis.__workerFocusFixture=fixture()
  globalThis.__workerFocusCalls=[]
@@ -116,7 +118,7 @@ before(async()=>{
 after(async()=>{
  await server?.close()
  dom?.window.close()
- for(const p of ['window','document','HTMLElement','IS_REACT_ACT_ENVIRONMENT',
+ for(const p of ['window','document','HTMLElement','requestAnimationFrame','cancelAnimationFrame','IS_REACT_ACT_ENVIRONMENT',
   '__workerFocusFixture','__workerFocusCalls','__workerExceptionCalls',
   '__qaPeerCalls','__qaPeerReject','__profileChangeCalls','__profileChangeRequests','__workerReadDenied',
   '__workerWorkPlan','__qaAllowWorkerSubmit','__qaSubmitFailCount',
