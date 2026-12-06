@@ -1,0 +1,55 @@
+name: SWTB Pages187 worker-help final synthetic regression (NO DEPLOY)
+on:
+  push:
+    branches: [review/qa-pages187-worker-help-final-20261206]
+permissions:
+  contents: read
+jobs:
+  worker-help:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact published source and unchanged runtime inputs
+        run: |
+          test "$(git rev-parse HEAD:src)" = "6786211785e2562f77ed6d27d734fa77b8044f6e"
+          test "$(git rev-parse HEAD:index.html)" = "1aa11a1c46ebaea4748daf91ff3a4e39fd07637f"
+          test "$(git rev-parse HEAD:package.json)" = "af72ba27c31ed7d3c8d01f4036937331af6f0c3c"
+          test "$(git rev-parse HEAD:package-lock.json)" = "ea49758d2445dcc6925dbf4febc5bc0844c50b95"
+          test "$(git rev-parse HEAD:vite.config.js)" = "2553885f37533661066f19abfceb0fa5e81ab132"
+          test "$(git rev-parse HEAD:.env.production)" = "15eace438f52abaa4e75ae200f6ca8d0d933a3bc"
+      - run: npm ci --no-audit --no-fund
+      - run: PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.56.1
+      - name: Run existing affected WorkerOperations browser test only
+        run: |
+          set -euo pipefail
+          SWTB23_BROWSER_TOOL_DIR="$PWD" node tests/browser/run-worker-help-visual.mjs | tee worker-help.log
+          grep -Fq 'PASS WORKER_HELP_CHARTER_V4_SYNTHETIC' worker-help.log
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFile,writeFile,readdir} from 'node:fs/promises';
+          import {JOBS,VISUAL_SOURCE_TREE} from './qa-toolkit/visual-pack.mjs';
+          import {pngInfo} from './qa-toolkit/visual-report.mjs';
+          const job=JOBS.find(j=>j.id==='worker-help-charter-v4');
+          const dir='test-results/'+job.dir;
+          const names=(await readdir(dir)).filter(x=>x.endsWith('.png')).sort();
+          assert.deepEqual(names,[...job.expected].sort());
+          assert.equal(names.length,112);
+          const files=Object.fromEntries(await Promise.all(names.map(async n=>[n,pngInfo(await readFile(dir+'/'+n))])));
+          const observations=JSON.parse(await readFile(dir+'/observations.json','utf8'));
+          assert.ok(Array.isArray(observations.findings)&&observations.findings.every(x=>typeof x==='string'));
+          const receipt={release:'Pages187',publishedCommit:'88bd124a75b59655257b7ecabd1b0b1d36a52182',qaCommit:process.env.GITHUB_SHA,sourceTree:VISUAL_SOURCE_TREE,environment:'synthetic-only',job:job.id,status:'PASS',captured:names.length,expected:job.expected.length,humanVisualAcceptance:'NOT_RUN',observations,files};
+          await writeFile(dir+'/receipt.json',JSON.stringify(receipt,null,2));
+          console.log('PAGES187_WORKER_HELP_REGRESSION_PASS '+names.length+'/'+job.expected.length);
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: swtb-pages187-worker-help-regression
+          path: test-results/swtb-worker-help-visual/
+          retention-days: 7
