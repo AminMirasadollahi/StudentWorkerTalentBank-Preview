@@ -28,7 +28,7 @@ const critical=Object.freeze({
   'src/lib/operations.js':'353572294468eae93b9b88703101c33066377eaf',
   'src/components/WorkerLifecycleReadOnlyPreview.jsx':'c9125b5627bb509248a300cc023b83b779092946',
   'vite.config.js':'2553885f37533661066f19abfceb0fa5e81ab132',
-  '.github/workflows/pages.yml':'535fd0e04e54c8b17e0c51c391d89281f04285a3',
+  '.github/workflows/pages.yml':'53b67c1f473a530c8ac86caccb16dca1323ef6b7',
 })
 test('reviewed intake and SWTB22 authorized API/auth/QA/deploy baselines are byte-identical',()=>{
   for(const [path,sha] of Object.entries(critical))
@@ -128,14 +128,14 @@ test('SWTB49 manual authorization shell rejects missing or wrong confirmations a
   const bad=run({...valid,[key]:key.endsWith('CONFIRMED')?'false':key==='GITHUB_REF'?'refs/heads/review':key==='GITHUB_EVENT_NAME'?'push':key.endsWith('SHA')?'b'.repeat(40):'0'.repeat(40)})
   assert.ifError(bad.error);assert.notEqual(bad.status,0,'wrong '+key)
  }
- for(const [path,pin] of Object.entries({'src':'feb97c71c92d82a3a8b4216ee3edac97bfd18f08','index.html':'1aa11a1c46ebaea4748daf91ff3a4e39fd07637f','package.json':'af72ba27c31ed7d3c8d01f4036937331af6f0c3c','package-lock.json':'ea49758d2445dcc6925dbf4febc5bc0844c50b95','vite.config.js':'2553885f37533661066f19abfceb0fa5e81ab132','.env.production':'15eace438f52abaa4e75ae200f6ca8d0d933a3bc'})){
+ for(const [path,pin] of Object.entries({'src':'6786211785e2562f77ed6d27d734fa77b8044f6e','index.html':'1aa11a1c46ebaea4748daf91ff3a4e39fd07637f','package.json':'af72ba27c31ed7d3c8d01f4036937331af6f0c3c','package-lock.json':'ea49758d2445dcc6925dbf4febc5bc0844c50b95','vite.config.js':'2553885f37533661066f19abfceb0fa5e81ab132','.env.production':'15eace438f52abaa4e75ae200f6ca8d0d933a3bc'})){
   assert.ok(workflow.includes('git rev-parse HEAD:'+path+')\" = \"'+pin+'\"'),path)
  }
 })
 
  test('SWTB82 separates backend compatibility identity, frontend tree and exact main SHA in receipt',()=>{
  const workflow=read('.github/workflows/pages.yml').toString()
- const src='feb97c71c92d82a3a8b4216ee3edac97bfd18f08',backend='b56a9f7ab70b78331042f9a5c60125b804194f04'
+ const src='6786211785e2562f77ed6d27d734fa77b8044f6e',backend='b56a9f7ab70b78331042f9a5c60125b804194f04'
  assert.ok(workflow.includes('Backend compatibility identity: '+backend))
  assert.ok(workflow.includes('Frontend source tree: $(git rev-parse HEAD:src)'))
  assert.ok(workflow.includes('Source commit: $GITHUB_SHA'))
